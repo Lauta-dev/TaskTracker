@@ -18,6 +18,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   const today = dayKey(new Date());
 
   const [areaSel, setAreaSel] = useState(null);
+  const [hoveredArea, setHoveredArea] = useState(null);
   const [daySelKey, setDaySelKey] = useState(null);
   const [editing, setEditing] = useState(null);
   const [view, setView] = useState("grilla");
@@ -154,28 +155,36 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
         <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
           {/* Filtro por área (ancho uniforme, sin tiempo). */}
           <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
-            {AREAS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={areaSel === a}
-                onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                data-active={areaSel === a || undefined}
-                class={`flex items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
-                  areaSel === a
-                    ? `bg-[var(--area-${a})] text-white`
-                    : `bg-muted text-foreground ${areaSel ? "opacity-40" : ""}`
-                } hover:bg-[var(--area-${a})] hover:text-white`}
-              >
-                <i
-                  class="size-2.5 rounded-sm"
-                  style={{ background: `var(--area-${a})` }}
-                />
-                <span class="min-w-0 truncate text-center">
-                  {AREA_LABEL[a]}
-                </span>
-              </button>
-            ))}
+            {AREAS.map((a) => {
+              const isSel = areaSel === a;
+              const isHovered = hoveredArea === a;
+              const areaColor =
+                a === "ingles" ? "#1a6c44"
+                : a === "ejercicio" ? "#8a5100"
+                : "#235ea8";
+              const bg = isSel || isHovered ? areaColor : undefined;
+              const color = isSel || isHovered ? "text-white" : "text-foreground";
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  aria-pressed={isSel}
+                  onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
+                  onMouseEnter={() => setHoveredArea(a)}
+                  onMouseLeave={() => setHoveredArea(null)}
+                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${color}`}
+                  style={{ backgroundColor: bg }}
+                >
+                  <i
+                    class="size-2.5 shrink-0 rounded-sm"
+                    style={{ background: `var(--area-${a})` }}
+                  />
+                  <span class="min-w-0 truncate text-center">
+                    {AREA_LABEL[a]}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {sortedDays.length === 0 ? (
             <div class="flex h-full flex-col items-center justify-center text-[12px] text-muted-foreground gap-2">
