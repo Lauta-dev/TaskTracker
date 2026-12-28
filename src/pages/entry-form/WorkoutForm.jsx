@@ -1,8 +1,7 @@
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "../../components/ui/select";
+  Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue,
+} from "../../components/ui/menu";
 import { DurationField } from "./DurationField.jsx";
-import { label } from "./presets.js";
 import { listOptions } from "../../activities.js";
 
 /* Ejercicio: Disciplina por parte del cuerpo (sin Lugar),
@@ -12,10 +11,12 @@ export function WorkoutForm({ preset, habilidad, setHabilidad, duracion, setDura
   return (
     <>
       <div class="mb-4">
-        <label class={label} for="f-hab">{preset.habLabel}</label>
         <Select value={habilidad} onValueChange={setHabilidad}>
-          <SelectTrigger id="f-hab"><SelectValue placeholder="Elegí…" /></SelectTrigger>
+          <SelectTrigger id="f-hab" aria-label={preset.habLabel}>
+            <SelectValue placeholder={preset.habLabel} />
+          </SelectTrigger>
           <SelectContent>
+            <SelectLabel>{preset.habLabel}</SelectLabel>
             {habs.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
           </SelectContent>
         </Select>

@@ -1,24 +1,25 @@
 import { useState } from "preact/hooks";
 import { Link2 } from "lucide-preact";
-import { field, label } from "./presets.js";
+import { field } from "./presets.js";
 
 /* Un solo input que alterna Contenido ↔ URL con el iconito.
    Los valores viven separados; el toggle solo cambia cuál se edita. */
-export function ContentField({ value, onChange, url, onUrlChange, placeholder }) {
+export function ContentField({ value, onChange, url, onUrlChange }) {
   const [mode, setMode] = useState("content");
   const isUrl = mode === "url";
   const other = isUrl ? value : url;
+  const labelText = isUrl ? "Url" : "Contenido";
 
   return (
     <div class="mb-4">
-      <label class={label} for="f-cont">{isUrl ? "Url" : "Contenido"}</label>
       <div class="relative">
         <input
           id="f-cont"
           type="text"
           value={isUrl ? url : value}
           onInput={(e) => (isUrl ? onUrlChange(e.target.value) : onChange(e.target.value))}
-          placeholder={isUrl ? "youtube.com/…" : placeholder}
+          placeholder={labelText}
+          aria-label={labelText}
           inputmode={isUrl ? "url" : undefined}
           class={`${field} pr-10 ${isUrl ? "font-data" : ""}`}
         />

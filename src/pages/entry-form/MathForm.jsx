@@ -1,8 +1,8 @@
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "../../components/ui/select";
+  Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue,
+} from "../../components/ui/menu";
 import { DurationField } from "./DurationField.jsx";
-import { field, label } from "./presets.js";
+import { field } from "./presets.js";
 import { listOptions } from "../../activities.js";
 
 /* Matemática: Tema libre con sugerencias (los temas son infinitos),
@@ -13,11 +13,12 @@ export function MathForm({ preset, habilidad, setHabilidad, recurso, setRecurso,
   return (
     <>
       <div class="mb-4">
-        <label class={label} for="f-hab">{preset.habLabel}</label>
         <input
           id="f-hab" type="text" value={habilidad} list="f-temas"
           onInput={(e) => setHabilidad(e.target.value)}
-          placeholder="¿Qué tema fue?" class={field}
+          placeholder={preset.habLabel}
+          aria-label={preset.habLabel}
+          class={field}
         />
         <datalist id="f-temas">
           {temas.map((t) => <option key={t} value={t} />)}
@@ -25,10 +26,12 @@ export function MathForm({ preset, habilidad, setHabilidad, recurso, setRecurso,
       </div>
 
       <div class="mb-4">
-        <label class={label} for="f-rec">{preset.recLabel}</label>
         <Select value={recurso} onValueChange={setRecurso}>
-          <SelectTrigger id="f-rec"><SelectValue placeholder="Elegí…" /></SelectTrigger>
+          <SelectTrigger id="f-rec" aria-label={preset.recLabel}>
+            <SelectValue placeholder={preset.recLabel} />
+          </SelectTrigger>
           <SelectContent>
+            <SelectLabel>{preset.recLabel}</SelectLabel>
             {recs.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
           </SelectContent>
         </Select>

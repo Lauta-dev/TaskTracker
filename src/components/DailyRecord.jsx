@@ -1,13 +1,15 @@
 import { Pencil, Trash2 } from "lucide-preact";
-import { DropdownMenu, DropdownMenuItem } from "../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuItem } from "./ui/menu";
 import { AreaIcon } from "./AreaIcon.jsx";
 import { AREA_TILE } from "../pages/entry-form/presets.js";
 import { fmtTotal } from "../format.js";
+import { TooltipBubble, useTooltip } from "./ui/tooltip.jsx";
 
 /* Un día del historial: fecha como encabezado y sus entradas debajo,
    con el mismo estilo de filas que el drawer de Graph.jsx. */
 export function DailyRecord({ day, items, onEdit, onDelete }) {
   const total = items.reduce((acc, e) => acc + (e.secs || 0), 0);
+  const { tip, showTip, hideTip } = useTooltip();
 
   return (
     <div class="rounded-xl border border-border bg-card p-3">
@@ -25,7 +27,19 @@ export function DailyRecord({ day, items, onEdit, onDelete }) {
               .filter(Boolean)
               .join(" · ");
             return (
-              <li key={idx} class="flex items-center gap-2.5 py-2">
+              <li
+                key={idx}
+                class="flex items-center gap-2.5 py-2"
+                onMouseEnter={(ev) =>
+                  showTip(
+                    ev,
+                    <span class="max-w-64 whitespace-normal break-words text-[12px] leading-4">
+                      {e.titulo}
+                    </span>,
+                  )
+                }
+                onMouseLeave={hideTip}
+              >
                 <span
                   class="grid size-8 shrink-0 place-items-center rounded-sm"
                   style={{ background: AREA_TILE[a].bg, color: AREA_TILE[a].fg }}
@@ -40,15 +54,14 @@ export function DailyRecord({ day, items, onEdit, onDelete }) {
                         target="_blank"
                         rel="noreferrer"
                         class="truncate text-chart-2 no-underline"
-                        title={e.titulo}
                       >
                         {e.titulo}
                       </a>
                     ) : (
-                      <span class="truncate" title={e.titulo}>{e.titulo}</span>
+                      <span class="truncate">{e.titulo}</span>
                     )}
                   </p>
-                  {sub && <p class="truncate text-[11px] text-muted-foreground" title={e.notas || undefined}>{sub}</p>}
+                  {sub && <p class="truncate text-[11px] text-muted-foreground">{sub}</p>}
                 </div>
                 <span class="font-data shrink-0 text-[12px] font-semibold">
                   {e.secs > 0 ? fmtTotal(e.secs) : "—"}
@@ -68,6 +81,7 @@ export function DailyRecord({ day, items, onEdit, onDelete }) {
           })
         )}
       </ul>
+      <TooltipBubble tip={tip} />
     </div>
   );
 }

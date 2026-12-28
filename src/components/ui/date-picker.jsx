@@ -53,7 +53,14 @@ export function DatePicker({ value, onValueChange, placeholder = "Elegí el día
 
   const title = new Date(view.y, view.m, 1).toLocaleString("es", { month: "long", year: "numeric" });
   const shown = value
-    ? value.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })
+    ? (() => {
+        const s = value.toLocaleDateString("es", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        });
+        return s.charAt(0).toUpperCase() + s.slice(1);
+      })()
     : null;
 
   function move(dir) {

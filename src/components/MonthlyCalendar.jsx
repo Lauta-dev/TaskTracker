@@ -1,9 +1,8 @@
-import { useEffect, useState } from "preact/hooks";
-import { AREAS, AREA_LABEL } from "../api.js";
+import { useEffect } from "preact/hooks";
+import { AREAS } from "../api.js";
 import { monthCells, monthFromKey, monthKey } from "../dates.js";
 import { fmtTotal } from "../format.js";
-import { AreaIcon } from "./AreaIcon.jsx";
-import { Portal } from "./ui/portal.jsx";
+import { TooltipBubble, TooltipRow, useTooltip } from "./ui/tooltip.jsx";
 
 /* Rampas por área (mismo lenguaje que Graph.jsx). */
 const RAMP_DEFECTO = ["#151515", "#241c4f", "#3d2f8f", "#7052d6", "#a78bfa"];
@@ -32,39 +31,26 @@ export function MonthGrid({
   onDayClick,
   active = true,
 }) {
-  const [tip, setTip] = useState(null);
+  const { tip, showTip, hideTip } = useTooltip();
   const mv = monthFromKey(month);
   const { y, m } = mv;
   const prefix = monthKey(y, m);
 
   useEffect(() => {
-    setTip(null);
+    hideTip();
   }, [active, month, areaSel, rows]);
 
-  useEffect(() => {
-    if (!tip) return;
-    const hide = () => setTip(null);
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("resize", hide);
-    return () => {
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("resize", hide);
-    };
-  }, [tip]);
-
-  function showTip(e, info) {
+  function showDayTip(e, info) {
     const areas = (areaSel ? [areaSel] : AREAS)
       .map((area) => ({ area, secs: info?.byArea?.[area] || 0 }))
       .filter(({ secs }) => secs > 0);
     if (areas.length === 0) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const below = r.top < 140;
-    setTip({
-      areas,
-      left: Math.min(Math.max(r.left + r.width / 2, 88), window.innerWidth - 88),
-      top: below ? r.bottom + 8 : r.top - 8,
-      below,
-    });
+    showTip(
+      e,
+      areas.map(({ area, secs }) => (
+        <TooltipRow key={area} area={area} secs={secs} />
+      )),
+    );
   }
 
   const cells = monthCells(y, m);
@@ -160,10 +146,10 @@ export function MonthGrid({
                 disabled={!hasData}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onDayClick?.(c.key)}
-                onMouseEnter={hasData ? (e) => showTip(e, info) : undefined}
-                onMouseLeave={hasData ? () => setTip(null) : undefined}
-                onFocus={hasData ? (e) => showTip(e, info) : undefined}
-                onBlur={hasData ? () => setTip(null) : undefined}
+                onMouseEnter={hasData ? (e) => showDayTip(e, info) : undefined}
+                onMouseLeave={hasData ? hideTip : undefined}
+                onFocus={hasData ? (e) => showDayTip(e, info) : undefined}
+                onBlur={hasData ? hideTip : undefined}
                 style={{ background: ramp[lv], color: LEVEL_FG[lv] }}
                 class={`font-data relative flex aspect-square flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none ${borders} ${radius} ${
                   isCurrentDay ? "pointer-events-none" : ""
@@ -183,48 +169,7 @@ export function MonthGrid({
           </div>
         </div>
       ))}
-      {tip && (
-        <Portal>
-          <div
-            role="tooltip"
-            class="pointer-events-none fixed z-[70] min-w-[120px] rounded-lg border border-border bg-card px-2.5 py-2 shadow-lg"
-            style={{
-              left: `${tip.left}px`,
-              top: `${tip.top}px`,
-              transform: tip.below
-                ? "translate(-50%, 0)"
-                : "translate(-50%, -100%)",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              class={`absolute left-1/2 size-2 -translate-x-1/2 rotate-45 border-border bg-card ${
-                tip.below
-                  ? "-top-1 border-l border-t"
-                  : "-bottom-1 border-r border-b"
-              }`}
-            />
-            <div class="relative flex flex-col gap-1">
-              {tip.areas.map(({ area, secs }) => (
-                <div
-                  key={area}
-                  class="flex items-center gap-1.5 whitespace-nowrap text-[12px] leading-4"
-                >
-                  <AreaIcon
-                    area={area}
-                    class="size-3.5"
-                    style={{ color: `var(--area-${area})` }}
-                  />
-                  <span class="font-medium">{AREA_LABEL[area]}:</span>
-                  <span class="font-data text-muted-foreground">
-                    {fmtTotal(secs)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Portal>
-      )}
+      <TooltipBubble tip={tip} />
     </div>
   );
 }

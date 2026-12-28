@@ -9,7 +9,7 @@ import { MonthlyCalendar } from "./MonthlyCalendar.jsx";
 import { MonthlySummary } from "./MonthlySummary.jsx";
 import { DailyEntryForm } from "./DailyEntryForm.jsx";
 import { Pie } from "../components/Pie.jsx";
-import { DropdownMenu, DropdownMenuItem } from "./ui/dropdown-menu.jsx";
+import { DropdownMenu, DropdownMenuItem } from "./ui/menu.jsx";
 import {
   AlertDialog,
   AlertDialogAction,

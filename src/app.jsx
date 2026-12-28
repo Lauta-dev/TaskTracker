@@ -10,7 +10,7 @@ import { Activities } from "./pages/Activities";
 import { EntryForm } from "./pages/EntryForm";
 import { DesktopLayoutWrapper } from "./components/DesktopLayoutWrapper";
 import { Modal } from "./components/ui/modal";
-import { DropdownMenu, DropdownMenuItem } from "./components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuItem } from "./components/ui/menu";
 
 const VISTAS = [
   { value: "grilla", label: "Grilla" },

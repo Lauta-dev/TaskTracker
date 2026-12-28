@@ -9,7 +9,7 @@ import { resolveMonth } from "../month.js";
 import { Sheet } from "../components/ui/sheet";
 import { AreaIcon } from "../components/AreaIcon";
 import { AREA_TILE } from "./entry-form/presets.js";
-import { DropdownMenu, DropdownMenuItem } from "../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuItem } from "../components/ui/menu";
 import {
   AlertDialog,
   AlertDialogAction,

@@ -6,7 +6,7 @@ import { useRows } from "../hooks/useRows.js";
 import { parseDuration } from "../parse.js";
 import { dayKey, monthFromKey, MONTH_LABEL } from "../dates.js";
 import { fmtTotal, normalizeUrl, secsToHMS } from "../format.js";
-import { PRESETS, field, label } from "../pages/entry-form/presets.js";
+import { PRESETS, field } from "../pages/entry-form/presets.js";
 import { EnglishForm } from "../pages/entry-form/EnglishForm.jsx";
 import { MathForm } from "../pages/entry-form/MathForm.jsx";
 import { WorkoutForm } from "../pages/entry-form/WorkoutForm.jsx";
@@ -33,8 +33,8 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
   const AreaForm = AREA_FORMS[area] || EnglishForm;
 
   const [dia, setDia] = useState(editing?.key || defaultDay || dayKey(new Date()));
-  const [habilidad, setHabilidad] = useState(editing?.habilidad || preset.habs[0]);
-  const [recurso, setRecurso] = useState(editing?.recurso || preset.recs?.[0] || "—");
+  const [habilidad, setHabilidad] = useState(editing?.habilidad || "");
+  const [recurso, setRecurso] = useState(editing?.recurso || "");
   const [duracion, setDuracion] = useState(editing ? fmtTotal(editing.secs || 0) : "");
   const [contenido, setContenido] = useState(editing?.titulo || "");
   const [url, setUrl] = useState(editing?.url || "");
@@ -49,8 +49,8 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
       // Nuevo registro: resetear valores por defecto.
       setArea("ingles");
       setDia(defaultDay || dayKey(new Date()));
-      setHabilidad(PRESETS.ingles.habs[0]);
-      setRecurso(PRESETS.ingles.recs?.[0] || "—");
+      setHabilidad("");
+      setRecurso("");
       setDuracion("");
       setContenido("");
       setUrl("");
@@ -64,8 +64,8 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
     const a = editing.area && AREAS.includes(editing.area) ? editing.area : "ingles";
     setArea(a);
     setDia(editing.key || dayKey(new Date()));
-    setHabilidad(editing.habilidad || PRESETS[a].habs[0]);
-    setRecurso(editing.recurso || PRESETS[a].recs?.[0] || "—");
+    setHabilidad(editing.habilidad || "");
+    setRecurso(editing.recurso || "");
     setDuracion(editing.secs > 0 ? fmtTotal(editing.secs) : "");
     setContenido(editing.titulo || "");
     setUrl(editing.url || "");
@@ -99,13 +99,16 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
     if (!contenido.trim()) return setSubmitError("Poné qué hiciste en Contenido.");
     const finalUrl = normalizeUrl(url);
     const finalHora = parsed.secs > 0 ? secsToHMS(parsed.secs) : "";
-    const finalRecurso = preset.hideRec ? "—" : recurso;
+    const finalHabilidad = habilidad || preset.habs[0];
+    const finalRecurso = preset.hideRec
+      ? "—"
+      : recurso || preset.recs?.[0] || "—";
     setSending(true);
 
     const entrada = {
       fecha: dia,
       area,
-      habilidad,
+      habilidad: finalHabilidad,
       recurso: finalRecurso,
       contenido: contenido.trim(),
       link: finalUrl,
@@ -117,7 +120,7 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
       const changes = [];
       if (dia !== editing.key) changes.push({ col: COLS.fecha, newValue: dia });
       if (area !== (editing.area || "ingles")) changes.push({ col: COLS.area, newValue: area });
-      if (habilidad !== editing.habilidad) changes.push({ col: COLS.habilidad, newValue: habilidad });
+      if (finalHabilidad !== editing.habilidad) changes.push({ col: COLS.habilidad, newValue: finalHabilidad });
       if (!preset.hideRec && finalRecurso !== editing.recurso) changes.push({ col: COLS.recurso, newValue: finalRecurso });
       if (contenido.trim() !== editing.titulo || finalUrl !== editing.url) {
         changes.push({ col: COLS.contenido, newValue: { title: contenido.trim(), url: finalUrl } });
@@ -145,8 +148,8 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
       window.dispatchEvent(new Event("tt:rows"));
       setArea("ingles");
       setDia(defaultDay || dayKey(new Date()));
-      setHabilidad(PRESETS.ingles.habs[0]);
-      setRecurso(PRESETS.ingles.recs?.[0] || "—");
+      setHabilidad("");
+      setRecurso("");
       setDuracion("");
       setContenido("");
       setUrl("");
@@ -169,9 +172,8 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
                 type="button"
                 onClick={() => {
                   setArea(a);
-                  const p = PRESETS[a];
-                  setHabilidad(p.habs[0]);
-                  setRecurso(p.recs?.[0] || "—");
+                  setHabilidad("");
+                  setRecurso("");
                 }}
                 aria-pressed={area === a}
                 class={`flex h-9 items-center justify-center gap-1.5 rounded-sm text-[13px] font-semibold transition-colors ${area === a ? "bg-card text-foreground" : "text-muted-foreground"}`}
@@ -183,12 +185,11 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
           </div>
         </div>
         <div class="mb-4">
-          <span class={label} id="f-dia-label">Día</span>
           <DatePicker
             value={dia ? new Date(dia + "T12:00:00") : undefined}
             onValueChange={(d) => { if (d) setDia(dayKey(d)); }}
-            placeholder="Elegí el día"
-            aria-labelledby="f-dia-label"
+            placeholder="Día"
+            aria-label="Día"
           />
         </div>
 
@@ -211,14 +212,12 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
           onChange={setContenido}
           url={url}
           onUrlChange={setUrl}
-          placeholder={preset.contentPh}
         />
 
         <div class="mb-5">
-          <label class={label} for="f-nota">Nota</label>
           <textarea
             id="f-nota" rows={3} value={nota} onInput={(e) => setNota(e.target.value)}
-            placeholder="…" class={field}
+            placeholder="Nota" aria-label="Nota" class={field}
           />
         </div>
 
