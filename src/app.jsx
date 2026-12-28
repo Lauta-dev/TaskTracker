@@ -8,7 +8,7 @@ import { LockScreen } from "./components/LockScreen";
 import { Graph } from "./pages/Graph";
 import { Activities } from "./pages/Activities";
 import { EntryForm } from "./pages/EntryForm";
-import { DesktopLayout } from "./components/DesktopLayout";
+import { DesktopLayoutWrapper } from "./components/DesktopLayoutWrapper";
 import { Modal } from "./components/ui/modal";
 import { DropdownMenu, DropdownMenuItem } from "./components/ui/dropdown-menu";
 
@@ -171,8 +171,8 @@ export function App() {
       </div>
 
       {/* Layout escritorio (>= 840px): 3 columnas */}
-      <div class="hidden min-[840px]:flex">
-        <DesktopLayout
+      <div class="hidden min-[840px]:flex w-full">
+        <DesktopLayoutWrapper
           month={month}
           onAdd={(entrada) => openNew(entrada.day)}
           onEdit={openEdit}

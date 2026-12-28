@@ -1,0 +1,147 @@
+import { monthCells, monthFromKey, monthKey } from "../dates.js";
+import { fmtTotal } from "../format.js";
+
+/* Rampas por área (mismo lenguaje que Graph.jsx). */
+const RAMP_DEFECTO = ["#151515", "#241c4f", "#3d2f8f", "#7052d6", "#a78bfa"];
+const RAMPS = {
+  ingles: ["#151515", "#0f3d27", "#14633c", "#1f9d5c", "#3ddc84"],
+  ejercicio: ["#151515", "#4a2a0c", "#8a4d14", "#cc7a1f", "#ffb366"],
+  matematica: ["#151515", "#12304f", "#1b4f85", "#3a89dd", "#7db4ff"],
+};
+const LEVEL_FG = ["#c9c9c9", "#e6e0fa", "#efeafd", "#04140b", "#04140b"];
+
+function lvlMin(min) {
+  if (!(min > 0)) return 0;
+  if (min <= 15) return 1;
+  if (min <= 30) return 2;
+  if (min <= 45) return 3;
+  return 4;
+}
+
+/* Heatmap de un mes. Misma grícula y radios dinámicos que Graph.jsx. */
+export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick }) {
+  const mv = monthFromKey(month);
+  const { y, m } = mv;
+  const prefix = monthKey(y, m);
+
+  const cells = monthCells(y, m);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+
+  const cellAt = (r, c) => {
+    if (r < 0 || r >= weeks.length || c < 0 || c >= 7) return null;
+    const cell = weeks[r][c];
+    return cell && !cell.outside ? cell : null;
+  };
+  const radiusOf = (r, c) => {
+    if (!cellAt(r, c)) return "";
+    const up = Boolean(cellAt(r - 1, c));
+    const down = Boolean(cellAt(r + 1, c));
+    const left = Boolean(cellAt(r, c - 1));
+    const right = Boolean(cellAt(r, c + 1));
+    const tl = !up && !left;
+    const tr = !up && !right;
+    const br = !down && !right;
+    const bl = !down && !left;
+    return [
+      tl ? "rounded-tl-lg" : "",
+      tr ? "rounded-tr-lg" : "",
+      br ? "rounded-br-lg" : "",
+      bl ? "rounded-bl-lg" : "",
+    ].filter(Boolean).join(" ");
+  };
+
+  const dayInfo = new Map();
+  for (const r of rows || []) {
+    if (!r.key?.startsWith(prefix)) continue;
+    if (!dayInfo.has(r.key)) {
+      dayInfo.set(r.key, { total: 0, entries: [], byArea: { ingles: 0, ejercicio: 0, matematica: 0 } });
+    }
+    const info = dayInfo.get(r.key);
+    info.total += r.secs;
+    const a = r.area || "ingles";
+    if (info.byArea[a] === undefined) info.byArea[a] = 0;
+    info.byArea[a] += r.secs;
+    info.entries.push(r);
+  }
+
+  const secsOf = (info) => (areaSel ? info?.byArea?.[areaSel] || 0 : info?.total || 0);
+  const weekTotal = (row) => row.reduce((acc, c) => acc + (c ? secsOf(dayInfo.get(c.key)) : 0), 0);
+  const isCurrent = prefix === today.slice(0, 7);
+  const ramp = RAMPS[areaSel] || RAMP_DEFECTO;
+
+  return (
+    <div class="flex flex-col gap-0">
+      {weeks.map((row, wi) => (
+        <div key={"w" + wi} class="grid grid-cols-7 gap-0">
+          {row.map((c, ci) => {
+            const radius = radiusOf(wi, ci);
+            const borders = [
+              "border-border border-r border-b",
+              cellAt(wi, ci - 1) ? "" : "border-l",
+              cellAt(wi - 1, ci) ? "" : "border-t",
+            ].join(" ");
+            if (!c) return <div key={"x" + wi + "-" + ci} aria-hidden="true" />;
+            if (c.outside) {
+              return (
+                <div
+                  key={c.key}
+                  aria-hidden="true"
+                  class={`font-data relative flex aspect-square flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none text-muted-foreground ${radius}`}
+                >
+                  <span class="opacity-[.45]">{c.day}</span>
+                </div>
+              );
+            }
+            const info = dayInfo.get(c.key);
+            const secs = secsOf(info);
+            const lv = lvlMin(secs / 60);
+            const isCurrentDay = isCurrent && c.key > today;
+            const isToday = c.key === today;
+            const isSel = selectedKey === c.key;
+            const hasData = secs > 0;
+            return (
+              <button
+                type="button"
+                key={c.key}
+                disabled={!hasData}
+                tabIndex={0}
+                onClick={() => onDayClick?.(c.key)}
+                title={`${c.day}: ${hasData ? fmtTotal(secs) : "sin registro"}`}
+                style={{ background: ramp[lv], color: LEVEL_FG[lv] }}
+                class={`font-data relative flex aspect-square flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none ${borders} ${radius} ${
+                  isCurrentDay ? "pointer-events-none" : ""
+                } ${hasData ? "cursor-pointer" : "pointer-events-none cursor-default"} ${
+                  isSel ? "shadow-[inset_0_0_0_3px_var(--color-chart-2)]" : ""
+                }`}
+              >
+                <span class={isToday ? "rounded-md bg-chart-2 px-1.5 py-0.5 font-semibold leading-none text-[#04140b]" : ""}>
+                  {c.day}
+                </span>
+                <small class="hidden text-[13px] font-medium opacity-85">{hasData ? fmtTotal(secs) : ""}</small>
+              </button>
+            );
+          })}
+          <div class="font-data hidden items-center justify-end pr-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+            {rows !== null && weekTotal(row) > 0 ? fmtTotal(weekTotal(row)) : ""}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function MonthlyCalendar({ month, rows, areaSel, today, selectedKey, onDayClick }) {
+  return (
+    <div class="space-y-4">
+      <MonthGrid
+        month={month}
+        rows={rows}
+        areaSel={areaSel}
+        today={today}
+        selectedKey={selectedKey}
+        onDayClick={onDayClick}
+      />
+    </div>
+  );
+}

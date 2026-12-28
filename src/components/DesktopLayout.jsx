@@ -1,111 +1,151 @@
-import { useState } from "preact/hooks";
-import { Calendar, Clock, FileText, Plus } from "lucide-preact";
-import { useRows } from "../hooks/useRows.js";
-import { monthCells, monthFromKey, MONTH_LABEL } from "../dates.js";
-import { fmtTotal, fmtShort } from "../format.js";
+import { useState, useEffect, useRef, useCallback } from "preact/hooks";
+import { Calendar, ChevronLeft, ChevronRight } from "lucide-preact";
+import { useRows, cachedRows, prefetchRows } from "../hooks/useRows.js";
+import { getMonthlyTotals } from "../api.js";
+import { dayKey, monthFromKey, monthKey, MONTH_LABEL } from "../dates.js";
+import { DailyRecord } from "./DailyRecord.jsx";
+import { MonthlyCalendar } from "./MonthlyCalendar.jsx";
+import { MonthlySummary } from "./MonthlySummary.jsx";
+import { DailyEntryForm } from "./DailyEntryForm.jsx";
+import { Pie } from "../components/Pie.jsx";
+import { DropdownMenu, DropdownMenuItem } from "./ui/dropdown-menu.jsx";
 
-const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-
-/** Fila de historial para el sidebar izquierdo. */
-function RegistroDia({ key, items }) {
-  const total = items.reduce((s, r) => s + (r.seconds || 0), 0);
-  return (
-    <div key={key} class="flex flex-col gap-1">
-      <div class="flex items-center gap-2">
-        <span class="text-[11px] uppercase tracking-widest text-muted-foreground">
-          {key.slice(5).replace("-", "/")}
-        </span>
-        <span class="ml-auto text-[11px] font-mono text-muted-foreground">
-          {fmtShort(total)}
-        </span>
-      </div>
-      {items.map((r) => (
-        <div key={r.id || r.row} class="flex items-center gap-2 px-2 py-1 rounded-md text-[12px] hover:bg-muted cursor-pointer transition-colors">
-          <FileText class="size-3.5 text-muted-foreground shrink-0" />
-          <span class="min-w-0 truncate text-foreground">{r.content ?? r.descripcion ?? "Registro"}</span>
-          <span class="ml-auto text-[11px] font-mono text-chart-2">{fmtShort(r.seconds || 0)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Tarjeta métrica del resumen mensual. */
-function Metrica({ label, valor, sub, icono }) {
-  return (
-    <div class="rounded-md border border-border bg-card p-3 flex flex-col">
-      {icono && (
-        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-chart-2 mb-2">
-          <icono class="size-4" />
-        </div>
-      )}
-      <div class="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div class="text-[20px] font-semibold text-foreground">{valor}</div>
-      {sub && <div class="text-[11px] text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
-
-/** Layout de escritorio: 3 columnas (historial | centro | formulario). */
+/** Layout de escritorio: 3 columnas uniformes (historial | centro | formulario). */
 export function DesktopLayout({ month, onAdd, onEdit }) {
-  const { rows, error } = useRows(month);
-  const { y, m } = monthFromKey(month);
-  const cells = monthCells(y, m);
+  const [displayMonth, setDisplayMonth] = useState(month);
+  const { rows: apiRows, error } = useRows(displayMonth);
+  const { y, m } = monthFromKey(displayMonth);
+  const today = dayKey(new Date());
+
+  const [areaSel, setAreaSel] = useState(null);
+  const [daySelKey, setDaySelKey] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [view, setView] = useState("grilla");
+
+  /* Vista pastel: totales mensuales. */
+  const [pieArea, setPieArea] = useState(null);
+  const [monthly, setMonthly] = useState(null);
+
+  useEffect(() => {
+    if (view !== "pastel") {
+      setMonthly(null);
+      return;
+    }
+    let alive = true;
+    setMonthly(null);
+    getMonthlyTotals(pieArea).then((mm) => {
+      if (alive) setMonthly(mm);
+    }).catch(() => {
+      if (alive) setMonthly([]);
+    });
+    return () => { alive = false; };
+  }, [view, pieArea]);
+
+  /* ---- Carrusel de meses (estilo Graph.jsx) ---- */
+  const clipRef = useRef(null);
+  const trackRef = useRef(null);
+  const animRef = useRef(false);
+
+  /* Mes actual y vecinos para el carrusel. */
+  const prevDate = new Date(y, m - 2, 1);
+  const nextDate = new Date(y, m, 1);
+  const prevKey = monthKey(prevDate.getFullYear(), prevDate.getMonth() + 1);
+  const nextKey = monthKey(nextDate.getFullYear(), nextDate.getMonth() + 1);
+
+  const panelKeys = [prevKey, displayMonth, nextKey];
+  const panelRows = (key) => (key === displayMonth ? apiRows : cachedRows(key));
+
+  const setDx = useCallback((px, animate) => {
+    const t = trackRef.current;
+    if (!t) return;
+    t.style.transition = animate ? "transform 260ms cubic-bezier(.22,.61,.36,1)" : "none";
+    t.style.setProperty("--swipe-dx", `${px}px`);
+  }, []);
+
+  const shiftMonth = useCallback((dir) => {
+    if (animRef.current) return;
+    const { y: yy, m: mm } = monthFromKey(displayMonth);
+    const nm = dir === 1 ? (mm === 12 ? 1 : mm + 1) : (mm === 1 ? 12 : mm - 1);
+    const ny = dir === 1 ? (mm === 12 ? yy + 1 : yy) : (mm === 1 ? yy - 1 : yy);
+    const nextMonthKey = monthKey(ny, nm);
+
+    animRef.current = true;
+    const w = clipRef.current?.clientWidth || 0;
+
+    setDx(-dir * (w + 24), true);
+
+    window.setTimeout(() => {
+      setDisplayMonth(nextMonthKey);
+      setDx(0, false);
+      animRef.current = false;
+    }, 260);
+  }, [displayMonth, setDx]);
+
+  const mesAnterior = () => shiftMonth(-1);
+  const mesSiguiente = () => shiftMonth(1);
+
+  /* Precarga meses vecinos. */
+  useEffect(() => {
+    let alive = true;
+    const t = window.setTimeout(() => {
+      Promise.all([prefetchRows(prevKey), prefetchRows(nextKey)]).then(() => {
+        if (alive) setDisplayMonth(displayMonth);
+      });
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [prevKey, nextKey, displayMonth]);
 
   const rowsByDay = {};
-  (rows || []).forEach((r) => {
-    const k = r.day || (r.created_at ? String(r.created_at).slice(0, 10) : null);
+  (apiRows || []).forEach((r) => {
+    const k = r.key;
     if (!k) return;
     if (!rowsByDay[k]) rowsByDay[k] = [];
     rowsByDay[k].push(r);
   });
 
-  const diasConRegistros = Object.keys(rowsByDay).length;
-  const totalSecs = (rows || []).reduce((s, r) => s + (r.seconds || 0), 0);
-  const mediaSecs = diasConRegistros ? totalSecs / diasConRegistros : 0;
+  const MESES_CORTO = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-  const [form, setForm] = useState({
-    fecha: new Date().toISOString().slice(0, 10),
-    descripcion: "",
-    horas: "",
-  });
+  const formatDay = (key) => {
+    const m = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return key;
+    const d = Number(m[3]);
+    const mes = Number(m[2]) - 1;
+    return `${d} de ${MESES_CORTO[mes]}`;
+  };
 
-  function onSubmit(e) {
-    e.preventDefault();
-    if (!form.descripcion.trim()) return;
-    const segundos = Math.max(0, Math.round(Number(form.horas || 0) * 3600));
-    const entrada = {
-      day: form.fecha,
-      content: form.descripcion,
-      seconds: segundos,
-    };
-    if (onAdd) onAdd(entrada);
-    setForm({ fecha: new Date().toISOString().slice(0, 10), descripcion: "", horas: "" });
-  }
+  const sortedDays = Object.keys(rowsByDay).sort((a, b) => b.localeCompare(a));
+  const filasMes = (apiRows || []).filter((r) => r.key?.startsWith(displayMonth + "-"));
 
   return (
-    <div class="flex h-dvh min-h-0 bg-background text-foreground">
-      {/* ===== IZQUIERDA: SIDEBAR DE REGISTROS (HISTORIAL) ===== */}
-      <aside class="w-80 shrink-0 border-r border-border bg-background flex flex-col">
-        <div class="p-4 flex-shrink-0">
-          <div class="flex items-center gap-2 mb-3">
-            <Calendar class="size-4 text-muted-foreground" />
-            <h2 class="font-semibold text-[15px] tracking-tight">Historial</h2>
-          </div>
-          <p class="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">
-            Registros del mes
-          </p>
-          <div class="flex-1 overflow-y-auto space-y-2">
-            {Object.entries(rowsByDay).length === 0 ? (
-              <div class="h-full flex flex-col items-center justify-center text-[12px] text-muted-foreground">
-                Sin registros en este mes
+    <div class="flex w-full h-[calc(100vh-2rem)] min-h-0 overflow-hidden bg-background text-foreground gap-4">
+      {/* ===== IZQUIERDA: HISTORIAL ===== */}
+      <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
+          {sortedDays.length === 0 ? (
+            <div class="flex h-full flex-col items-center justify-center text-[12px] text-muted-foreground gap-2">
+              <div class="flex size-14 items-center justify-center rounded-full bg-chart-2">
+                <Calendar class="size-7 text-background" />
               </div>
-            ) : (
-              Object.entries(rowsByDay)
-                .sort(([a], [b]) => b.localeCompare(a))
-                .map(([key, items]) => <RegistroDia key={key} key={key} items={items} />)
-            )}
-          </div>
+              <p>Sin registros en este mes</p>
+            </div>
+          ) : (
+            sortedDays.map((key) => (
+              <DailyRecord
+                key={key}
+                day={formatDay(key)}
+                items={rowsByDay[key]}
+                onEdit={(e) => setEditing(e)}
+                onDelete={(e) => {
+                  if (window.confirm(`¿Eliminar "${e.titulo}"? Esta acción no se puede deshacer.`)) {
+                    onEdit?.(e);
+                  }
+                }}
+              />
+            ))
+          )}
         </div>
         {error && (
           <div class="p-4 flex-shrink-0 text-[11px] text-destructive bg-destructive/10 rounded-b-md border-b border-border">
@@ -114,130 +154,227 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
         )}
       </aside>
 
-      {/* ===== CENTRO: HEADER + CALENDARIO + RESUMEN ===== */}
-      <section class="flex-1 flex flex-col min-h-0">
-        <header class="shrink-0 p-4 border-b border-border bg-background/50 backdrop-blur">
-          <h1 class="text-2xl font-display font-semibold tracking-tight">
-            {MONTH_LABEL(month)}
-          </h1>
+      {/* ===== CENTRO: CALENDARIO + RESUMEN ===== */}
+      <section class="flex-1 flex flex-col min-h-0 bg-background">
+        <header class="shrink-0 p-4 border-b border-border bg-background/50 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-xl font-semibold tracking-tight capitalize">
+              {MONTH_LABEL(displayMonth)}
+            </h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={mesAnterior}
+              disabled={animRef.current}
+              class="flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted active:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Mes anterior"
+            >
+              <ChevronLeft class="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={mesSiguiente}
+              disabled={animRef.current}
+              class="flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted active:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Mes siguiente"
+            >
+              <ChevronRight class="size-4" />
+            </button>
+            <DropdownMenu label="Cambiar vista" triggerLabel="Vista">
+              <DropdownMenuItem onClick={() => setView("grilla")}>
+                Grilla
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setView("pastel")}>
+                Pastel
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setView("tabla")}>
+                Tabla
+              </DropdownMenuItem>
+            </DropdownMenu>
+          </div>
         </header>
 
-        <div class="flex-1 overflow-y-auto p-4">
-          {/* Calendario */}
-          <div class="mb-6">
-            <div class="grid grid-cols-7 text-[10px] uppercase tracking-widest text-muted-foreground mb-2">
-              {DIAS.map((d) => (
-                <div key={d} class="text-center">{d}</div>
-              ))}
-            </div>
-            <div class="grid grid-cols-7 gap-1">
-              {cells.map((cell) => {
-                const diaRows = rowsByDay[cell.key] || [];
-                const tiene = diaRows.length > 0;
-                return (
-                  <div
-                    key={cell.key}
-                    class={`aspect-square rounded-md flex items-center justify-center text-[12px] relative transition-colors ${
-                      cell.outside
-                        ? "text-muted-foreground/40 border-transparent"
-                        : tiene
-                          ? "bg-chart-2/10 border border-chart-2 text-chart-2"
-                          : "border border-border text-foreground/60 hover:bg-muted"
-                    }`}
-                  >
-                    <span class="z-10">{cell.day}</span>
-                    {tiene && (
-                      <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-chart-2" />
-                    )}
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+          {view === "grilla" && (
+            <>
+              {/* Cabecera de días de la semana (fija, no se desliza). */}
+              <div class="grid grid-cols-7 gap-0 mb-2">
+                {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((w) => (
+                  <div key={w} class="font-data pb-1.5 text-center text-[12px] text-muted-foreground">
+                    {w}
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                ))}
+                <div class="font-data hidden pb-1.5 pr-2 text-right text-xs text-muted-foreground">Sem</div>
+              </div>
 
-          {/* Resumen del mes (footer del centro) */}
-          <div class="mt-auto pt-6 border-t border-border">
-            <div class="text-[11px] uppercase tracking-widest text-muted-foreground mb-3">
-              Resumen del mes
+              {/* Carrusel: solo el MonthlyCalendar se desliza. */}
+              <div ref={clipRef} class="overflow-hidden">
+                <div
+                  ref={trackRef}
+                  class="flex gap-6 will-change-transform h-full"
+                  style={{
+                    transform: `translateX(calc(-100% - 24px + var(--swipe-dx, 0px)))`,
+                  }}
+                >
+                  {panelKeys.map((key) => {
+                    const isActive = key === displayMonth;
+                    return (
+                      <div
+                        key={key}
+                        aria-hidden={!isActive}
+                        class={`shrink-0 w-full h-full flex flex-col ${
+                          isActive ? "" : "pointer-events-none"
+                        }`}
+                      >
+                        <MonthlyCalendar
+                          month={key}
+                          rows={panelRows(key) || []}
+                          areaSel={areaSel}
+                          today={today}
+                          selectedKey={isActive ? daySelKey : null}
+                          onDayClick={isActive ? (key2) => { setDaySelKey(key2); setEditing(null); } : null}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Resumen: siempre visible debajo del calendario, NO se desliza. */}
+              <MonthlySummary
+                month={displayMonth}
+                rows={apiRows || []}
+                areaSel={areaSel}
+                onAreaToggle={setAreaSel}
+              />
+            </>
+          )}
+
+          {view === "pastel" && (
+            <div key="pastel">
+              {monthly === null ? (
+                <div class="rounded-2xl bg-card px-4 py-4">
+                  <div class="mx-auto size-[220px] animate-pulse rounded-full bg-muted" />
+                  <div class="mt-3 space-y-1">
+                    {[0, 1, 2].map((i) => (
+                      <div key={"p" + i} class="h-9 animate-pulse rounded-sm bg-muted" />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Pie key={pieArea || "all"} data={monthly} area={pieArea} onAreaChange={setPieArea} />
+              )}
             </div>
-            <div class="grid grid-cols-3 gap-3">
-              <Metrica
-                label="Total"
-                valor={fmtTotal(totalSecs)}
-                sub={diasConRegistros + " días con registros"}
-                icono={Clock}
-              />
-              <Metrica
-                label="Días"
-                valor={diasConRegistros}
-                sub={"de " + cells.filter((c) => !c.outside).length + " del mes"}
-                icono={Calendar}
-              />
-              <Metrica
-                label="Media"
-                valor={fmtShort(mediaSecs)}
-                sub="por día activo"
-                icono={FileText}
-              />
+          )}
+
+          {view === "tabla" && (
+            <div key="tabla" class="overflow-hidden rounded-2xl bg-card">
+              {apiRows === null ? (
+                <div class="space-y-2 p-3" aria-hidden="true">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={"t" + i} class="h-12 animate-pulse rounded-md bg-muted" />
+                  ))}
+                </div>
+              ) : filasMes.length > 0 ? (
+                <table class="w-full table-fixed text-left text-[13px]">
+                  <thead>
+                    <tr class="font-data text-[10px] uppercase tracking-widest text-muted-foreground">
+                      <th class="w-10 px-3 py-2 font-medium">Día</th>
+                      <th class="px-3 py-2 font-medium">Actividad</th>
+                      <th class="w-20 px-3 py-2 text-right font-medium">Tiempo</th>
+                      <th class="w-[60px] px-2 py-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    {filasMes.map((r, i) => (
+                      <tr key={r.key + "-" + i}>
+                        <td class="whitespace-nowrap px-3 py-2 font-data text-muted-foreground">
+                          {r.key.slice(8, 10)}
+                        </td>
+                        <td class="px-3 py-2">
+                          <p class="font-medium leading-snug">
+                            {r.url ? (
+                              <a
+                                href={r.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                class="text-chart-2 underline underline-offset-2"
+                                title={r.titulo}
+                              >
+                                {r.titulo}
+                              </a>
+                            ) : (
+                              <span class="truncate" title={r.titulo}>{r.titulo}</span>
+                            )}
+                          </p>
+                          <p class="truncate text-[11px] text-muted-foreground">
+                            {r.recurso && r.recurso !== "—" ? `${r.habilidad} · ${r.recurso}` : r.habilidad}
+                          </p>
+                        </td>
+                        <td class="whitespace-nowrap px-3 py-2 text-right font-data font-semibold">
+                          {r.secs > 0 ? (() => {
+                            const h = Math.floor(r.secs / 3600);
+                            const min = Math.floor((r.secs % 3600) / 60);
+                            const s = r.secs % 60;
+                            return h > 0 ? `${h}:${String(min).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${min}:${String(s).padStart(2, "0")}`;
+                          })() : "—"}
+                        </td>
+                        <td class="whitespace-nowrap py-2 pl-4 pr-2 text-right">
+                          {r.row ? (
+                            <DropdownMenu label={`Opciones de ${r.titulo}`}>
+                              <DropdownMenuItem onClick={() => onEdit?.(r)}>
+                                <span class="size-5">✎</span> Editar
+                              </DropdownMenuItem>
+                              <DropdownMenuItem destructive onClick={() => {
+                                if (window.confirm(`¿Eliminar "${r.titulo}"? Esta acción no se puede deshacer.`)) {
+                                  onEdit?.(r);
+                                }
+                              }}>
+                                <span class="size-5">🗑</span> Eliminar
+                              </DropdownMenuItem>
+                            </DropdownMenu>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p class="px-4 py-3 text-sm text-muted-foreground">Sin registros este mes.</p>
+              )}
             </div>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* ===== DERECHA: SIDEBAR DE FORMULARIO ===== */}
-      <aside class="w-80 shrink-0 border-l border-border bg-background flex flex-col">
-        <div class="p-4 flex-shrink-0">
-          <h2 class="font-semibold text-[15px] tracking-tight mb-3">Formulario</h2>
-
-          <form onSubmit={onSubmit} class="space-y-3">
-            <div>
-              <label class="block text-[10px] uppercase tracking-widest text-muted-foreground mb-1">
-                Fecha
-              </label>
-              <input
-                type="date"
-                value={form.fecha}
-                onInput={(e) => setForm({ ...form, fecha: e.target.value })}
-                class="w-full rounded-md border border-input bg-background px-2 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-
-            <div>
-              <label class="block text-[10px] uppercase tracking-widest text-muted-foreground mb-1">
-                Descripción
-              </label>
-              <textarea
-                value={form.descripcion}
-                onInput={(e) => setForm({ ...form, descripcion: e.target.value })}
-                rows={3}
-                class="w-full rounded-md border border-input bg-background px-2 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
-                placeholder="¿Qué hiciste?"
-              />
-            </div>
-
-            <div>
-              <label class="block text-[10px] uppercase tracking-widest text-muted-foreground mb-1">
-                Horas
-              </label>
-              <input
-                type="number"
-                step="0.25"
-                value={form.horas}
-                onInput={(e) => setForm({ ...form, horas: e.target.value })}
-                class="w-full rounded-md border border-input bg-background px-2 py-1.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring"
-                placeholder="0.0"
-              />
-            </div>
-
-            <button
-              type="submit"
-              class="w-full flex items-center justify-center gap-2 rounded-xl bg-chart-2 px-3 py-2 text-[13px] font-medium text-background active:opacity-90 disabled:opacity-50"
-              disabled={!form.descripcion.trim()}
-            >
-              <Plus class="size-4" /> AGREGAR REGISTRO
-            </button>
-          </form>
+      {/* ===== DERECHA: FORMULARIO ===== */}
+      <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
+        <div class="flex-1 min-h-0 overflow-y-auto p-4">
+          <DailyEntryForm
+            month={displayMonth}
+            editing={editing}
+            onAdd={(entrada) => {
+              setEditing(null);
+              onAdd?.(entrada);
+            }}
+            onEdit={(entrada) => {
+              setEditing(null);
+              onEdit?.(entrada);
+            }}
+          />
         </div>
+        {editing && (
+          <div class="p-4 border-t border-border bg-background/50 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              class="w-full text-left text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              Cancelar edición
+            </button>
+          </div>
+        )}
       </aside>
     </div>
   );
