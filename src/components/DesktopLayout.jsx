@@ -18,7 +18,6 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   const today = dayKey(new Date());
 
   const [areaSel, setAreaSel] = useState(null);
-  const [hoveredArea, setHoveredArea] = useState(null);
   const [daySelKey, setDaySelKey] = useState(null);
   const [editing, setEditing] = useState(null);
   const [view, setView] = useState("grilla");
@@ -157,23 +156,26 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
           <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
             {AREAS.map((a) => {
               const isSel = areaSel === a;
-              const isHovered = hoveredArea === a;
               const areaColor =
                 a === "ingles" ? "#1a6c44"
                 : a === "ejercicio" ? "#8a5100"
                 : "#235ea8";
-              const bg = isSel || isHovered ? areaColor : undefined;
-              const color = isSel || isHovered ? "text-white" : "text-foreground";
               return (
                 <button
                   key={a}
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                  onMouseEnter={() => setHoveredArea(a)}
-                  onMouseLeave={() => setHoveredArea(null)}
-                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${color}`}
-                  style={{ backgroundColor: bg }}
+                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? "text-white" : "text-foreground"}`}
+                  style={{ backgroundColor: isSel ? areaColor : "transparent" }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = areaColor;
+                    e.currentTarget.style.color = "white";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = isSel ? areaColor : "transparent";
+                    e.currentTarget.style.color = isSel ? "white" : "";
+                  }}
                 >
                   <i
                     class="size-2.5 shrink-0 rounded-sm"
