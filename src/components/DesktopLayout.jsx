@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "preact/hooks";
+import { useLocation } from "wouter";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-preact";
 import { useRows, cachedRows, prefetchRows } from "../hooks/useRows.js";
-import { AREAS, AREA_LABEL, getMonthlyTotals } from "../api.js";
+import { AREAS, AREA_LABEL, deleteRowApi, getMonthlyTotals } from "../api.js";
 import { dayKey, monthFromKey, monthKey, MONTH_LABEL } from "../dates.js";
 import { DailyRecord } from "./DailyRecord.jsx";
 import { MonthlyCalendar } from "./MonthlyCalendar.jsx";
@@ -9,18 +10,64 @@ import { MonthlySummary } from "./MonthlySummary.jsx";
 import { DailyEntryForm } from "./DailyEntryForm.jsx";
 import { Pie } from "../components/Pie.jsx";
 import { DropdownMenu, DropdownMenuItem } from "./ui/dropdown-menu.jsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "./ui/alert-dialog.jsx";
+
+const AREA_FILTER_CLASS = Object.freeze({
+  ingles: { selected: "bg-green-900", hover: "hover:bg-green-900" },
+  ejercicio: { selected: "bg-amber-900", hover: "hover:bg-amber-900" },
+  matematica: { selected: "bg-blue-900", hover: "hover:bg-blue-900" },
+});
+
+const MESES_CORTO = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
 
 /** Layout de escritorio: 3 columnas uniformes (historial | centro | formulario). */
-export function DesktopLayout({ month, onAdd, onEdit }) {
+export function DesktopLayout({ month }) {
   const [displayMonth, setDisplayMonth] = useState(month);
   const { rows: apiRows, error } = useRows(displayMonth);
   const { y, m } = monthFromKey(displayMonth);
+  const [, navigate] = useLocation();
   const today = dayKey(new Date());
 
   const [areaSel, setAreaSel] = useState(null);
   const [daySelKey, setDaySelKey] = useState(null);
   const [editing, setEditing] = useState(null);
   const [view, setView] = useState("grilla");
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [rowError, setRowError] = useState("");
+  const [animating, setAnimating] = useState(false);
+
+  /* Sincroniza el mes visible con la URL (?month=). */
+  useEffect(() => {
+    if (month) setDisplayMonth(month);
+  }, [month]);
+
+  /* Al cambiar de mes se descartan edición y selección de día. */
+  useEffect(() => {
+    setDaySelKey(null);
+    setEditing(null);
+    setRowError("");
+  }, [displayMonth]);
 
   /* Vista pastel: totales mensuales. */
   const [pieArea, setPieArea] = useState(null);
@@ -49,6 +96,15 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   const clipRef = useRef(null);
   const trackRef = useRef(null);
   const animRef = useRef(false);
+  const shiftTimerRef = useRef(null);
+  const [, setNeighborTick] = useState(0);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(shiftTimerRef.current);
+    },
+    [],
+  );
 
   /* Mes actual y vecinos para el carrusel. */
   const prevDate = new Date(y, m - 2, 1);
@@ -57,7 +113,8 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   const nextKey = monthKey(nextDate.getFullYear(), nextDate.getMonth() + 1);
 
   const panelKeys = [prevKey, displayMonth, nextKey];
-  const panelRows = (key) => (key === displayMonth ? apiRows : cachedRows(key));
+  const panelRows = (key) =>
+    key === displayMonth ? cachedRows(key) ?? apiRows : cachedRows(key);
 
   const setDx = useCallback((px, animate) => {
     const t = trackRef.current;
@@ -77,17 +134,20 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
       const nextMonthKey = monthKey(ny, nm);
 
       animRef.current = true;
+      setAnimating(true);
       const w = clipRef.current?.clientWidth || 0;
 
       setDx(-dir * (w + 24), true);
 
-      window.setTimeout(() => {
+      shiftTimerRef.current = window.setTimeout(() => {
         setDisplayMonth(nextMonthKey);
         setDx(0, false);
         animRef.current = false;
+        setAnimating(false);
+        navigate(`/?month=${nextMonthKey}`);
       }, 260);
     },
-    [displayMonth, setDx],
+    [displayMonth, setDx, navigate],
   );
 
   const mesAnterior = () => shiftMonth(-1);
@@ -98,54 +158,65 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
     let alive = true;
     const t = window.setTimeout(() => {
       Promise.all([prefetchRows(prevKey), prefetchRows(nextKey)]).then(() => {
-        if (alive) setDisplayMonth(displayMonth);
+        if (alive) setNeighborTick((v) => v + 1);
       });
     }, 300);
     return () => {
       alive = false;
       window.clearTimeout(t);
     };
-  }, [prevKey, nextKey, displayMonth]);
+  }, [prevKey, nextKey]);
 
+  const mesRows = (apiRows || []).filter((r) =>
+    r.key?.startsWith(displayMonth + "-"),
+  );
   const rowsFiltrados = areaSel
-    ? (apiRows || []).filter((r) => (r.area || "ingles") === areaSel)
-    : apiRows || [];
+    ? mesRows.filter((r) => (r.area || "ingles") === areaSel)
+    : mesRows;
+  const filasMes = [...rowsFiltrados].sort((a, b) =>
+    b.key.localeCompare(a.key),
+  );
 
   const rowsByDay = {};
-  (rowsFiltrados || []).forEach((r) => {
+  rowsFiltrados.forEach((r) => {
     const k = r.key;
     if (!k) return;
     if (!rowsByDay[k]) rowsByDay[k] = [];
     rowsByDay[k].push(r);
   });
 
-  const MESES_CORTO = [
-    "Ene",
-    "Feb",
-    "Mar",
-    "Abr",
-    "May",
-    "Jun",
-    "Jul",
-    "Ago",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dic",
-  ];
-
   const formatDay = (key) => {
-    const m = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!m) return key;
-    const d = Number(m[3]);
-    const mes = Number(m[2]) - 1;
+    const matched = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!matched) return key;
+    const d = Number(matched[3]);
+    const mes = Number(matched[2]) - 1;
     return `${d} de ${MESES_CORTO[mes]}`;
   };
 
   const sortedDays = Object.keys(rowsByDay).sort((a, b) => b.localeCompare(a));
-  const filasMes = (apiRows || []).filter((r) =>
-    r.key?.startsWith(displayMonth + "-"),
-  );
+
+  function askDelete(r) {
+    setRowError("");
+    setPendingDelete(r);
+  }
+
+  async function confirmDelete() {
+    const r = pendingDelete;
+    if (!r || r.row == null) return;
+    setDeleting(true);
+    setRowError("");
+    try {
+      await deleteRowApi(r.row);
+      if (editing?.row === r.row) setEditing(null);
+      setPendingDelete(null);
+      window.dispatchEvent(new Event("tt:rows"));
+    } catch {
+      setPendingDelete(null);
+      setRowError("Sin conexión: no se pudo eliminar.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div class="flex w-full h-[calc(100vh-2rem)] min-h-0 overflow-hidden bg-background text-foreground gap-4">
@@ -156,19 +227,14 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
           <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
             {AREAS.map((a) => {
               const isSel = areaSel === a;
-              const areaColor =
-                a === "ingles" ? "#1a6c44"
-                : a === "ejercicio" ? "#8a5100"
-                : "#235ea8";
+              const palette = AREA_FILTER_CLASS[a] || AREA_FILTER_CLASS.ingles;
               return (
                 <button
                   key={a}
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${
-                    isSel ? `bg-[#${areaColor.replace("#", "")}] text-white` : "bg-transparent text-foreground"
-                  } hover:bg-[#${areaColor.replace("#", "")}] hover:text-white`}
+                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? `${palette.selected} text-white` : `bg-transparent text-foreground ${palette.hover} hover:text-white`}`}
                 >
                   <i
                     class="size-2.5 shrink-0 rounded-sm"
@@ -181,7 +247,21 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
               );
             })}
           </div>
-          {sortedDays.length === 0 ? (
+          {rowError && (
+            <p class="text-[11px] text-destructive" role="alert">
+              {rowError}
+            </p>
+          )}
+          {apiRows === null ? (
+            <div class="space-y-2" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={"h" + i}
+                  class="h-24 animate-pulse rounded-xl bg-muted"
+                />
+              ))}
+            </div>
+          ) : sortedDays.length === 0 ? (
             <div class="flex h-full flex-col items-center justify-center text-[12px] text-muted-foreground gap-2">
               <div class="flex size-14 items-center justify-center rounded-full bg-chart-2">
                 <Calendar class="size-7 text-background" />
@@ -194,16 +274,11 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                 key={key}
                 day={formatDay(key)}
                 items={rowsByDay[key]}
-                onEdit={(e) => setEditing(e)}
-                onDelete={(e) => {
-                  if (
-                    window.confirm(
-                      `¿Eliminar "${e.titulo}"? Esta acción no se puede deshacer.`,
-                    )
-                  ) {
-                    onEdit?.(e);
-                  }
+                onEdit={(e) => {
+                  setRowError("");
+                  setEditing(e);
                 }}
+                onDelete={askDelete}
               />
             ))
           )}
@@ -227,7 +302,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
             <button
               type="button"
               onClick={mesAnterior}
-              disabled={animRef.current}
+              disabled={animating}
               class="flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted active:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Mes anterior"
             >
@@ -236,7 +311,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
             <button
               type="button"
               onClick={mesSiguiente}
-              disabled={animRef.current}
+              disabled={animating}
               class="flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted active:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               aria-label="Mes siguiente"
             >
@@ -260,7 +335,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
           {view === "grilla" && (
             <>
               {/* Cabecera de días de la semana (fija, no se desliza). */}
-              <div class="grid grid-cols-7 gap-0 mb-2">
+              <div class="grid grid-cols-[repeat(7,minmax(0,1fr))_76px] gap-0 mb-2">
                 {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((w) => (
                   <div
                     key={w}
@@ -269,7 +344,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                     {w}
                   </div>
                 ))}
-                <div class="font-data hidden pb-1.5 pr-2 text-right text-xs text-muted-foreground">
+                <div class="font-data pb-1.5 pr-2 text-right text-xs text-muted-foreground">
                   Sem
                 </div>
               </div>
@@ -295,9 +370,10 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                       >
                         <MonthlyCalendar
                           month={key}
-                          rows={panelRows(key) || []}
+                          rows={panelRows(key)}
                           areaSel={areaSel}
                           today={today}
+                          active={isActive}
                           selectedKey={isActive ? daySelKey : null}
                           onDayClick={
                             isActive
@@ -317,9 +393,8 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
               {/* Resumen: siempre visible debajo del calendario, NO se desliza. */}
               <MonthlySummary
                 month={displayMonth}
-                rows={apiRows || []}
+                rows={apiRows}
                 areaSel={areaSel}
-                onAreaToggle={setAreaSel}
               />
             </>
           )}
@@ -417,20 +492,17 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                         <td class="whitespace-nowrap py-2 pl-4 pr-2 text-right">
                           {r.row ? (
                             <DropdownMenu label={`Opciones de ${r.titulo}`}>
-                              <DropdownMenuItem onClick={() => onEdit?.(r)}>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setRowError("");
+                                  setEditing(r);
+                                }}
+                              >
                                 <span class="size-5">✎</span> Editar
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 destructive
-                                onClick={() => {
-                                  if (
-                                    window.confirm(
-                                      `¿Eliminar "${r.titulo}"? Esta acción no se puede deshacer.`,
-                                    )
-                                  ) {
-                                    onEdit?.(r);
-                                  }
-                                }}
+                                onClick={() => askDelete(r)}
                               >
                                 <span class="size-5">🗑</span> Eliminar
                               </DropdownMenuItem>
@@ -443,7 +515,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                 </table>
               ) : (
                 <p class="px-4 py-3 text-sm text-muted-foreground">
-                  Sin registros este mes.
+                  {areaSel
+                    ? "Sin registros de esta área este mes."
+                    : "Sin registros este mes."}
                 </p>
               )}
             </div>
@@ -457,14 +531,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
           <DailyEntryForm
             month={displayMonth}
             editing={editing}
-            onAdd={(entrada) => {
-              setEditing(null);
-              onAdd?.(entrada);
-            }}
-            onEdit={(entrada) => {
-              setEditing(null);
-              onEdit?.(entrada);
-            }}
+            defaultDay={daySelKey}
+            onAdd={() => setEditing(null)}
+            onEdit={() => setEditing(null)}
           />
         </div>
         {editing && (
@@ -479,6 +548,33 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
           </div>
         )}
       </aside>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(v) => {
+          if (!v && !deleting) setPendingDelete(null);
+        }}
+        label="Eliminar registro"
+      >
+        <AlertDialogTitle>Eliminar registro</AlertDialogTitle>
+        <AlertDialogDescription>
+          {pendingDelete
+            ? `¿Eliminar "${pendingDelete.titulo}"? Esta acción no se puede deshacer.`
+            : ""}
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => setPendingDelete(null)}>
+            Cancelar
+          </AlertDialogCancel>
+          <AlertDialogAction
+            destructive
+            disabled={deleting}
+            onClick={confirmDelete}
+          >
+            {deleting ? "Eliminando…" : "Eliminar"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialog>
     </div>
   );
 }

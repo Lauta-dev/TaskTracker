@@ -19,7 +19,15 @@ function lvlMin(min) {
 }
 
 /* Heatmap de un mes. Misma grícula y radios dinámicos que Graph.jsx. */
-export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick }) {
+export function MonthGrid({
+  month,
+  rows,
+  areaSel,
+  today,
+  selectedKey,
+  onDayClick,
+  active = true,
+}) {
   const mv = monthFromKey(month);
   const { y, m } = mv;
   const prefix = monthKey(y, m);
@@ -67,13 +75,14 @@ export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick
 
   const secsOf = (info) => (areaSel ? info?.byArea?.[areaSel] || 0 : info?.total || 0);
   const weekTotal = (row) => row.reduce((acc, c) => acc + (c ? secsOf(dayInfo.get(c.key)) : 0), 0);
+  const loading = rows === null && active;
   const isCurrent = prefix === today.slice(0, 7);
   const ramp = RAMPS[areaSel] || RAMP_DEFECTO;
 
   return (
     <div class="flex flex-col gap-0">
       {weeks.map((row, wi) => (
-        <div key={"w" + wi} class="grid grid-cols-7 gap-0">
+        <div key={"w" + wi} class="grid grid-cols-[repeat(7,minmax(0,1fr))_76px] gap-0">
           {row.map((c, ci) => {
             const radius = radiusOf(wi, ci);
             const borders = [
@@ -93,19 +102,28 @@ export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick
                 </div>
               );
             }
+            if (loading) {
+              return (
+                <div
+                  key={"s" + c.key}
+                  aria-hidden="true"
+                  class={`font-data aspect-square animate-pulse bg-muted ${borders} ${radius}`}
+                />
+              );
+            }
             const info = dayInfo.get(c.key);
             const secs = secsOf(info);
             const lv = lvlMin(secs / 60);
             const isCurrentDay = isCurrent && c.key > today;
             const isToday = c.key === today;
-            const isSel = selectedKey === c.key;
+            const isSel = active && selectedKey === c.key;
             const hasData = secs > 0;
             return (
               <button
                 type="button"
                 key={c.key}
                 disabled={!hasData}
-                tabIndex={0}
+                tabIndex={active ? 0 : -1}
                 onClick={() => onDayClick?.(c.key)}
                 title={`${c.day}: ${hasData ? fmtTotal(secs) : "sin registro"}`}
                 style={{ background: ramp[lv], color: LEVEL_FG[lv] }}
@@ -122,7 +140,7 @@ export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick
               </button>
             );
           })}
-          <div class="font-data hidden items-center justify-end pr-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground tabular-nums">
+          <div class="font-data flex items-center justify-end pr-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground tabular-nums">
             {rows !== null && weekTotal(row) > 0 ? fmtTotal(weekTotal(row)) : ""}
           </div>
         </div>
@@ -131,7 +149,15 @@ export function MonthGrid({ month, rows, areaSel, today, selectedKey, onDayClick
   );
 }
 
-export function MonthlyCalendar({ month, rows, areaSel, today, selectedKey, onDayClick }) {
+export function MonthlyCalendar({
+  month,
+  rows,
+  areaSel,
+  today,
+  selectedKey,
+  onDayClick,
+  active = true,
+}) {
   return (
     <div class="space-y-4">
       <MonthGrid
@@ -141,6 +167,7 @@ export function MonthlyCalendar({ month, rows, areaSel, today, selectedKey, onDa
         today={today}
         selectedKey={selectedKey}
         onDayClick={onDayClick}
+        active={active}
       />
     </div>
   );

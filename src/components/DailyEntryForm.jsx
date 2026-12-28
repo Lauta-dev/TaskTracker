@@ -22,7 +22,7 @@ const AREA_FORMS = {
 /* Formulario de registro embebido (columna derecha de escritorio).
    Mismo shell que EntryForm: área, día, form específico, contenido+url,
    nota y submit. Al guardar llama a onAdd / onEdit en lugar de navegar. */
-export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
+export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
   const { rows } = useRows(month);
 
   const [area, setArea] = useState(
@@ -32,7 +32,7 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
   const areaRows = (rows || []).filter((r) => (r.area || "ingles") === area);
   const AreaForm = AREA_FORMS[area] || EnglishForm;
 
-  const [dia, setDia] = useState(editing?.key || dayKey(new Date()));
+  const [dia, setDia] = useState(editing?.key || defaultDay || dayKey(new Date()));
   const [habilidad, setHabilidad] = useState(editing?.habilidad || preset.habs[0]);
   const [recurso, setRecurso] = useState(editing?.recurso || preset.recs?.[0] || "—");
   const [duracion, setDuracion] = useState(editing ? fmtTotal(editing.secs || 0) : "");
@@ -48,7 +48,7 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
     if (!editing) {
       // Nuevo registro: resetear valores por defecto.
       setArea("ingles");
-      setDia(dayKey(new Date()));
+      setDia(defaultDay || dayKey(new Date()));
       setHabilidad(PRESETS.ingles.habs[0]);
       setRecurso(PRESETS.ingles.recs?.[0] || "—");
       setDuracion("");
@@ -57,6 +57,7 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
       setNota("");
       setSubmitError("");
       setQueuedMsg("");
+      setSending(false);
       return;
     }
     // Editar registro existente: poblar campos.
@@ -71,7 +72,13 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
     setNota(editing.notas || "");
     setSubmitError("");
     setQueuedMsg("");
+    setSending(false);
   }, [editing]);
+
+  /* Al elegir un día en el calendario, precargar esa fecha si no se edita. */
+  useEffect(() => {
+    if (!editing && defaultDay) setDia(defaultDay);
+  }, [defaultDay, editing]);
 
   const parsed = parseDuration(duracion);
   const durOk = preset.durRequired
@@ -121,6 +128,7 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
       if (nota.trim() !== (editing.notas || "")) changes.push({ col: COLS.nota, newValue: nota.trim() });
       updateCells(editing.row, changes).then(() => {
         window.dispatchEvent(new Event("tt:rows"));
+        setSending(false);
         if (onEdit) onEdit({ ...entrada, row: editing.row, key: editing.key });
       }).catch(() => {
         setSending(false);
@@ -135,6 +143,17 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing }) {
         return;
       }
       window.dispatchEvent(new Event("tt:rows"));
+      setArea("ingles");
+      setDia(defaultDay || dayKey(new Date()));
+      setHabilidad(PRESETS.ingles.habs[0]);
+      setRecurso(PRESETS.ingles.recs?.[0] || "—");
+      setDuracion("");
+      setContenido("");
+      setUrl("");
+      setNota("");
+      setSubmitError("");
+      setQueuedMsg("");
+      setSending(false);
       if (onAdd) onAdd(entrada);
     });
   }

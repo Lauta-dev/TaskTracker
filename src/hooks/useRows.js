@@ -22,26 +22,34 @@ export function prefetchRows(month) {
 
 /** Filas de un mes ("YYYY-MM") o de todos (null). */
 export function useRows(month) {
-  const [rows, setRows] = useState(() => cachedRows(month));
-  const [live, setLive] = useState(true);
-  const [error, setError] = useState("");
+  const [state, setState] = useState(() => ({
+    month,
+    rows: cachedRows(month),
+    live: true,
+    error: "",
+  }));
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
     // Si ya hay datos de ese mes, se muestran al instante y se refrescan.
-    setRows(cachedRows(month));
+    setState((s) =>
+      s.month === month
+        ? s
+        : { month, rows: cachedRows(month), live: true, error: "" },
+    );
     getRows(month).then((res) => {
       if (!alive) return;
       if (month) cache.set(month, res.rows);
-      setRows(res.rows);
-      setLive(res.live);
-      setError(res.error);
+      setState({ month, rows: res.rows, live: res.live, error: res.error });
     }).catch((e) => {
       if (!alive) return;
-      setRows([]);
-      setLive(false);
-      setError(e?.message || "error de red");
+      setState({
+        month,
+        rows: [],
+        live: false,
+        error: e?.message || "error de red",
+      });
     });
     return () => {
       alive = false;
@@ -55,8 +63,15 @@ export function useRows(month) {
     return () => window.removeEventListener("tt:rows", onSaved);
   }, []);
 
+  const sameMonth = state.month === month;
+
   // Fuerza refetch.
   const retry = () => setTick((t) => t + 1);
 
-  return { rows, live, error, retry };
+  return {
+    rows: sameMonth ? state.rows : cachedRows(month),
+    live: sameMonth ? state.live : true,
+    error: sameMonth ? state.error : "",
+    retry,
+  };
 }

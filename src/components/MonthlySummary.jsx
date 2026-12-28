@@ -10,9 +10,9 @@ function Kpi({ value, label }) {
   );
 }
 
-/* Resumen del mes: total, rachas, días activos, promedio y filtros por área.
+/* Resumen del mes: total, rachas, días activos y promedio.
    Mismo diseño que el aside derecho de Graph.jsx. */
-export function MonthlySummary({ month, rows, areaSel, onAreaToggle }) {
+export function MonthlySummary({ month, rows, areaSel }) {
   const now = currentMonth();
   const mv = monthFromKey(month) || now;
   const { y, m } = mv;

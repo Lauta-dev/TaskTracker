@@ -172,11 +172,7 @@ export function App() {
 
       {/* Layout escritorio (>= 840px): 3 columnas */}
       <div class="hidden min-[840px]:flex w-full">
-        <DesktopLayoutWrapper
-          month={month}
-          onAdd={(entrada) => openNew(entrada.day)}
-          onEdit={openEdit}
-        />
+        <DesktopLayoutWrapper month={month} />
       </div>
 
       <Modal open={regOpen} onClose={closeReg} label={editing ? "Editar" : "Registrar"}>
