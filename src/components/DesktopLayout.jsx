@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "preact/hooks";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-preact";
 import { useRows, cachedRows, prefetchRows } from "../hooks/useRows.js";
-import { getMonthlyTotals } from "../api.js";
+import { AREAS, AREA_LABEL, getMonthlyTotals } from "../api.js";
 import { dayKey, monthFromKey, monthKey, MONTH_LABEL } from "../dates.js";
 import { DailyRecord } from "./DailyRecord.jsx";
 import { MonthlyCalendar } from "./MonthlyCalendar.jsx";
@@ -98,8 +98,12 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
     };
   }, [prevKey, nextKey, displayMonth]);
 
+  const rowsFiltrados = areaSel
+    ? (apiRows || []).filter((r) => (r.area || "ingles") === areaSel)
+    : (apiRows || []);
+
   const rowsByDay = {};
-  (apiRows || []).forEach((r) => {
+  (rowsFiltrados || []).forEach((r) => {
     const k = r.key;
     if (!k) return;
     if (!rowsByDay[k]) rowsByDay[k] = [];
@@ -124,6 +128,26 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
       {/* ===== IZQUIERDA: HISTORIAL ===== */}
       <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
         <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
+          {/* Filtro por área (horizontal, sin tiempo). */}
+          <div class="flex flex-wrap gap-1 mb-3">
+            {AREAS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                aria-pressed={areaSel === a}
+                onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
+                data-active={areaSel === a || undefined}
+                class={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
+                  areaSel === a
+                    ? "bg-secondary text-secondary-foreground"
+                    : `bg-muted text-foreground ${areaSel ? "opacity-40" : ""}`
+                }`}
+              >
+                <i class="size-2.5 shrink-0 rounded-full" style={{ background: `var(--area-${a})` }} />
+                <span class="min-w-0 truncate text-left">{AREA_LABEL[a]}</span>
+              </button>
+            ))}
+          </div>
           {sortedDays.length === 0 ? (
             <div class="flex h-full flex-col items-center justify-center text-[12px] text-muted-foreground gap-2">
               <div class="flex size-14 items-center justify-center rounded-full bg-chart-2">
