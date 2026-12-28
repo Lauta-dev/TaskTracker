@@ -166,16 +166,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? "text-white" : "text-foreground"}`}
-                  style={{ backgroundColor: isSel ? areaColor : "transparent" }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = areaColor;
-                    e.currentTarget.style.color = "white";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = isSel ? areaColor : "transparent";
-                    e.currentTarget.style.color = isSel ? "white" : "";
-                  }}
+                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${
+                    isSel ? `bg-[#${areaColor.replace("#", "")}] text-white` : "bg-transparent text-foreground"
+                  } hover:bg-[#${areaColor.replace("#", "")}] hover:text-white`}
                 >
                   <i
                     class="size-2.5 shrink-0 rounded-sm"
