@@ -128,8 +128,8 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
       {/* ===== IZQUIERDA: HISTORIAL ===== */}
       <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
         <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
-          {/* Filtro por área (horizontal, sin tiempo). */}
-          <div class="flex flex-wrap gap-1 mb-3">
+          {/* Filtro por área (ancho uniforme, sin tiempo). */}
+          <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
             {AREAS.map((a) => (
               <button
                 key={a}
@@ -137,14 +137,14 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                 aria-pressed={areaSel === a}
                 onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
                 data-active={areaSel === a || undefined}
-                class={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
+                class={`flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
                   areaSel === a
                     ? "bg-secondary text-secondary-foreground"
                     : `bg-muted text-foreground ${areaSel ? "opacity-40" : ""}`
                 }`}
               >
                 <i class="size-2.5 shrink-0 rounded-full" style={{ background: `var(--area-${a})` }} />
-                <span class="min-w-0 truncate text-left">{AREA_LABEL[a]}</span>
+                <span class="min-w-0 truncate text-center">{AREA_LABEL[a]}</span>
               </button>
             ))}
           </div>

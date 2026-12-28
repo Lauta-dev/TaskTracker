@@ -1,7 +1,5 @@
 import { currentMonth, dayKey, monthFromKey, monthKey } from "../dates.js";
 import { fmtTotal } from "../format.js";
-import { AREAS, AREA_LABEL } from "../api.js";
-import { AreaIcon } from "./AreaIcon.jsx";
 
 function Kpi({ value, label }) {
   return (
@@ -59,27 +57,6 @@ export function MonthlySummary({ month, rows, areaSel, onAreaToggle }) {
     }
   }
 
-  const renderBadges = () => AREAS.map((a) => (
-    <button
-      key={a}
-      type="button"
-      aria-pressed={areaSel === a}
-      onClick={() => onAreaToggle?.(a)}
-      data-active={areaSel === a || undefined}
-      class={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-200 min-[840px]:min-h-9 min-[840px]:gap-2.5 min-[840px]:rounded-xl min-[840px]:px-2.5 min-[840px]:py-0 min-[840px]:text-[13px] ${
-        areaSel === a
-          ? "bg-secondary text-secondary-foreground"
-          : `bg-muted text-foreground min-[840px]:bg-transparent ${areaSel ? "opacity-40" : ""}`
-      }`}
-    >
-      <i class="size-2.5 shrink-0 rounded-full" style={{ background: `var(--area-${a})` }} />
-      <span class="min-w-0 flex-1 truncate text-left">{AREA_LABEL[a]}</span>
-      <em class={`font-data shrink-0 not-italic ${areaSel === a ? "" : "text-muted-foreground"}`}>
-        {fmtTotal(areaTotal(a))}
-      </em>
-    </button>
-  ));
-
   return (
     <section class="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
       <p class="font-display text-[30px] font-semibold leading-[34px] tracking-tight">
@@ -94,11 +71,6 @@ export function MonthlySummary({ month, rows, areaSel, onAreaToggle }) {
         <Kpi value={`${best} días`} label="Mejor racha" />
         <Kpi value={`${daysActive} / ${elapsed}`} label="Días activos" />
         <Kpi value={daysActive ? fmtTotal(avg) : "—"} label="Promedio por día activo" />
-      </div>
-
-      <div class="flex w-full flex-col gap-0.5">
-        <hr class="border-border" />
-        {renderBadges()}
       </div>
     </section>
   );
