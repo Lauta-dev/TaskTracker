@@ -33,12 +33,16 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
     }
     let alive = true;
     setMonthly(null);
-    getMonthlyTotals(pieArea).then((mm) => {
-      if (alive) setMonthly(mm);
-    }).catch(() => {
-      if (alive) setMonthly([]);
-    });
-    return () => { alive = false; };
+    getMonthlyTotals(pieArea)
+      .then((mm) => {
+        if (alive) setMonthly(mm);
+      })
+      .catch(() => {
+        if (alive) setMonthly([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [view, pieArea]);
 
   /* ---- Carrusel de meses (estilo Graph.jsx) ---- */
@@ -58,28 +62,33 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   const setDx = useCallback((px, animate) => {
     const t = trackRef.current;
     if (!t) return;
-    t.style.transition = animate ? "transform 260ms cubic-bezier(.22,.61,.36,1)" : "none";
+    t.style.transition = animate
+      ? "transform 260ms cubic-bezier(.22,.61,.36,1)"
+      : "none";
     t.style.setProperty("--swipe-dx", `${px}px`);
   }, []);
 
-  const shiftMonth = useCallback((dir) => {
-    if (animRef.current) return;
-    const { y: yy, m: mm } = monthFromKey(displayMonth);
-    const nm = dir === 1 ? (mm === 12 ? 1 : mm + 1) : (mm === 1 ? 12 : mm - 1);
-    const ny = dir === 1 ? (mm === 12 ? yy + 1 : yy) : (mm === 1 ? yy - 1 : yy);
-    const nextMonthKey = monthKey(ny, nm);
+  const shiftMonth = useCallback(
+    (dir) => {
+      if (animRef.current) return;
+      const { y: yy, m: mm } = monthFromKey(displayMonth);
+      const nm = dir === 1 ? (mm === 12 ? 1 : mm + 1) : mm === 1 ? 12 : mm - 1;
+      const ny = dir === 1 ? (mm === 12 ? yy + 1 : yy) : mm === 1 ? yy - 1 : yy;
+      const nextMonthKey = monthKey(ny, nm);
 
-    animRef.current = true;
-    const w = clipRef.current?.clientWidth || 0;
+      animRef.current = true;
+      const w = clipRef.current?.clientWidth || 0;
 
-    setDx(-dir * (w + 24), true);
+      setDx(-dir * (w + 24), true);
 
-    window.setTimeout(() => {
-      setDisplayMonth(nextMonthKey);
-      setDx(0, false);
-      animRef.current = false;
-    }, 260);
-  }, [displayMonth, setDx]);
+      window.setTimeout(() => {
+        setDisplayMonth(nextMonthKey);
+        setDx(0, false);
+        animRef.current = false;
+      }, 260);
+    },
+    [displayMonth, setDx],
+  );
 
   const mesAnterior = () => shiftMonth(-1);
   const mesSiguiente = () => shiftMonth(1);
@@ -100,7 +109,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
 
   const rowsFiltrados = areaSel
     ? (apiRows || []).filter((r) => (r.area || "ingles") === areaSel)
-    : (apiRows || []);
+    : apiRows || [];
 
   const rowsByDay = {};
   (rowsFiltrados || []).forEach((r) => {
@@ -110,7 +119,20 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
     rowsByDay[k].push(r);
   });
 
-  const MESES_CORTO = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  const MESES_CORTO = [
+    "Ene",
+    "Feb",
+    "Mar",
+    "Abr",
+    "May",
+    "Jun",
+    "Jul",
+    "Ago",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dic",
+  ];
 
   const formatDay = (key) => {
     const m = String(key || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -121,7 +143,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
   };
 
   const sortedDays = Object.keys(rowsByDay).sort((a, b) => b.localeCompare(a));
-  const filasMes = (apiRows || []).filter((r) => r.key?.startsWith(displayMonth + "-"));
+  const filasMes = (apiRows || []).filter((r) =>
+    r.key?.startsWith(displayMonth + "-"),
+  );
 
   return (
     <div class="flex w-full h-[calc(100vh-2rem)] min-h-0 overflow-hidden bg-background text-foreground gap-4">
@@ -137,14 +161,19 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                 aria-pressed={areaSel === a}
                 onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
                 data-active={areaSel === a || undefined}
-                class={`flex items-center justify-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
+                class={`flex items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium transition-all duration-200 ${
                   areaSel === a
-                    ? "bg-secondary text-secondary-foreground"
+                    ? `bg-[var(--area-${a})] text-white`
                     : `bg-muted text-foreground ${areaSel ? "opacity-40" : ""}`
-                }`}
+                } hover:bg-[var(--area-${a})] hover:text-white`}
               >
-                <i class="size-2.5 shrink-0 rounded-full" style={{ background: `var(--area-${a})` }} />
-                <span class="min-w-0 truncate text-center">{AREA_LABEL[a]}</span>
+                <i
+                  class="size-2.5 rounded-sm"
+                  style={{ background: `var(--area-${a})` }}
+                />
+                <span class="min-w-0 truncate text-center">
+                  {AREA_LABEL[a]}
+                </span>
               </button>
             ))}
           </div>
@@ -163,7 +192,11 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                 items={rowsByDay[key]}
                 onEdit={(e) => setEditing(e)}
                 onDelete={(e) => {
-                  if (window.confirm(`¿Eliminar "${e.titulo}"? Esta acción no se puede deshacer.`)) {
+                  if (
+                    window.confirm(
+                      `¿Eliminar "${e.titulo}"? Esta acción no se puede deshacer.`,
+                    )
+                  ) {
                     onEdit?.(e);
                   }
                 }}
@@ -225,11 +258,16 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
               {/* Cabecera de días de la semana (fija, no se desliza). */}
               <div class="grid grid-cols-7 gap-0 mb-2">
                 {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((w) => (
-                  <div key={w} class="font-data pb-1.5 text-center text-[12px] text-muted-foreground">
+                  <div
+                    key={w}
+                    class="font-data pb-1.5 text-center text-[12px] text-muted-foreground"
+                  >
                     {w}
                   </div>
                 ))}
-                <div class="font-data hidden pb-1.5 pr-2 text-right text-xs text-muted-foreground">Sem</div>
+                <div class="font-data hidden pb-1.5 pr-2 text-right text-xs text-muted-foreground">
+                  Sem
+                </div>
               </div>
 
               {/* Carrusel: solo el MonthlyCalendar se desliza. */}
@@ -257,7 +295,14 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                           areaSel={areaSel}
                           today={today}
                           selectedKey={isActive ? daySelKey : null}
-                          onDayClick={isActive ? (key2) => { setDaySelKey(key2); setEditing(null); } : null}
+                          onDayClick={
+                            isActive
+                              ? (key2) => {
+                                  setDaySelKey(key2);
+                                  setEditing(null);
+                                }
+                              : null
+                          }
                         />
                       </div>
                     );
@@ -282,12 +327,20 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                   <div class="mx-auto size-[220px] animate-pulse rounded-full bg-muted" />
                   <div class="mt-3 space-y-1">
                     {[0, 1, 2].map((i) => (
-                      <div key={"p" + i} class="h-9 animate-pulse rounded-sm bg-muted" />
+                      <div
+                        key={"p" + i}
+                        class="h-9 animate-pulse rounded-sm bg-muted"
+                      />
                     ))}
                   </div>
                 </div>
               ) : (
-                <Pie key={pieArea || "all"} data={monthly} area={pieArea} onAreaChange={setPieArea} />
+                <Pie
+                  key={pieArea || "all"}
+                  data={monthly}
+                  area={pieArea}
+                  onAreaChange={setPieArea}
+                />
               )}
             </div>
           )}
@@ -297,7 +350,10 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
               {apiRows === null ? (
                 <div class="space-y-2 p-3" aria-hidden="true">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={"t" + i} class="h-12 animate-pulse rounded-md bg-muted" />
+                    <div
+                      key={"t" + i}
+                      class="h-12 animate-pulse rounded-md bg-muted"
+                    />
                   ))}
                 </div>
               ) : filasMes.length > 0 ? (
@@ -306,7 +362,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                     <tr class="font-data text-[10px] uppercase tracking-widest text-muted-foreground">
                       <th class="w-10 px-3 py-2 font-medium">Día</th>
                       <th class="px-3 py-2 font-medium">Actividad</th>
-                      <th class="w-20 px-3 py-2 text-right font-medium">Tiempo</th>
+                      <th class="w-20 px-3 py-2 text-right font-medium">
+                        Tiempo
+                      </th>
                       <th class="w-15 px-2 py-2"></th>
                     </tr>
                   </thead>
@@ -329,20 +387,28 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                                 {r.titulo}
                               </a>
                             ) : (
-                              <span class="truncate" title={r.titulo}>{r.titulo}</span>
+                              <span class="truncate" title={r.titulo}>
+                                {r.titulo}
+                              </span>
                             )}
                           </p>
                           <p class="truncate text-[11px] text-muted-foreground">
-                            {r.recurso && r.recurso !== "—" ? `${r.habilidad} · ${r.recurso}` : r.habilidad}
+                            {r.recurso && r.recurso !== "—"
+                              ? `${r.habilidad} · ${r.recurso}`
+                              : r.habilidad}
                           </p>
                         </td>
                         <td class="whitespace-nowrap px-3 py-2 text-right font-data font-semibold">
-                          {r.secs > 0 ? (() => {
-                            const h = Math.floor(r.secs / 3600);
-                            const min = Math.floor((r.secs % 3600) / 60);
-                            const s = r.secs % 60;
-                            return h > 0 ? `${h}:${String(min).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${min}:${String(s).padStart(2, "0")}`;
-                          })() : "—"}
+                          {r.secs > 0
+                            ? (() => {
+                                const h = Math.floor(r.secs / 3600);
+                                const min = Math.floor((r.secs % 3600) / 60);
+                                const s = r.secs % 60;
+                                return h > 0
+                                  ? `${h}:${String(min).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+                                  : `${min}:${String(s).padStart(2, "0")}`;
+                              })()
+                            : "—"}
                         </td>
                         <td class="whitespace-nowrap py-2 pl-4 pr-2 text-right">
                           {r.row ? (
@@ -350,11 +416,18 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                               <DropdownMenuItem onClick={() => onEdit?.(r)}>
                                 <span class="size-5">✎</span> Editar
                               </DropdownMenuItem>
-                              <DropdownMenuItem destructive onClick={() => {
-                                if (window.confirm(`¿Eliminar "${r.titulo}"? Esta acción no se puede deshacer.`)) {
-                                  onEdit?.(r);
-                                }
-                              }}>
+                              <DropdownMenuItem
+                                destructive
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      `¿Eliminar "${r.titulo}"? Esta acción no se puede deshacer.`,
+                                    )
+                                  ) {
+                                    onEdit?.(r);
+                                  }
+                                }}
+                              >
                                 <span class="size-5">🗑</span> Eliminar
                               </DropdownMenuItem>
                             </DropdownMenu>
@@ -365,7 +438,9 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                   </tbody>
                 </table>
               ) : (
-                <p class="px-4 py-3 text-sm text-muted-foreground">Sin registros este mes.</p>
+                <p class="px-4 py-3 text-sm text-muted-foreground">
+                  Sin registros este mes.
+                </p>
               )}
             </div>
           )}
