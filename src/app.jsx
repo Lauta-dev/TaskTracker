@@ -8,6 +8,7 @@ import { LockScreen } from "./components/LockScreen";
 import { Graph } from "./pages/Graph";
 import { Activities } from "./pages/Activities";
 import { EntryForm } from "./pages/EntryForm";
+import { DesktopLayout } from "./components/DesktopLayout";
 import { Modal } from "./components/ui/modal";
 import { DropdownMenu, DropdownMenuItem } from "./components/ui/dropdown-menu";
 
@@ -95,7 +96,8 @@ export function App() {
 
   return (
     <div class="min-h-dvh bg-background text-foreground">
-      <div class="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-3 px-4 pb-4 pt-3 min-[840px]:max-w-[1180px] min-[840px]:gap-4 min-[840px]:px-0 min-[840px]:pb-10 min-[840px]:pt-8">
+      {/* Layout mobile (pantallas < 840px) */}
+      <div class="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-3 px-4 pb-4 pt-3 min-[840px]:hidden min-[840px]:max-w-[1180px] min-[840px]:gap-4 min-[840px]:px-0 min-[840px]:pb-10 min-[840px]:pt-8">
         <header class="flex h-11 shrink-0 items-center gap-2 min-[840px]:h-12 min-[840px]:gap-3">
           <div
             aria-hidden="true"
@@ -166,6 +168,15 @@ export function App() {
             <Plus class="size-5" /> Registrar
           </button>
         </div>
+      </div>
+
+      {/* Layout escritorio (>= 840px): 3 columnas */}
+      <div class="hidden min-[840px]:flex">
+        <DesktopLayout
+          month={month}
+          onAdd={(entrada) => openNew(entrada.day)}
+          onEdit={openEdit}
+        />
       </div>
 
       <Modal open={regOpen} onClose={closeReg} label={editing ? "Editar" : "Registrar"}>
