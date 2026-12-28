@@ -283,7 +283,7 @@ export function DesktopLayout({ month, onAdd, onEdit }) {
                       <th class="w-10 px-3 py-2 font-medium">Día</th>
                       <th class="px-3 py-2 font-medium">Actividad</th>
                       <th class="w-20 px-3 py-2 text-right font-medium">Tiempo</th>
-                      <th class="w-[60px] px-2 py-2"></th>
+                      <th class="w-15 px-2 py-2"></th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border">

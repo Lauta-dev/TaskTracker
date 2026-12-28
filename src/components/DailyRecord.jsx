@@ -27,7 +27,7 @@ export function DailyRecord({ day, items, onEdit, onDelete }) {
             return (
               <li key={idx} class="flex items-center gap-2.5 py-2">
                 <span
-                  class="grid size-8 shrink-0 place-items-center rounded-full"
+                  class="grid size-8 shrink-0 place-items-center rounded-sm"
                   style={{ background: AREA_TILE[a].bg, color: AREA_TILE[a].fg }}
                 >
                   <AreaIcon area={a} class="size-4" />
