@@ -234,7 +234,7 @@ export function DesktopLayout({ month }) {
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? `${palette.selected} text-white` : `bg-transparent text-foreground ${palette.hover} hover:text-white`}`}
+                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? `${palette.selected} text-white` : `bg-muted text-foreground ${palette.hover} hover:text-white`}`}
                 >
                   <i
                     class="size-2.5 shrink-0 rounded-sm"
