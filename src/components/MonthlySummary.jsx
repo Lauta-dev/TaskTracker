@@ -58,15 +58,15 @@ export function MonthlySummary({ month, rows, areaSel }) {
   }
 
   return (
-    <section class="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
-      <p class="font-display text-[30px] font-semibold leading-[34px] tracking-tight">
+    <section class="flex items-center gap-4 rounded-[20px] bg-card px-4 py-3">
+      <p class="font-display shrink-0 text-[30px] font-semibold leading-[34px] tracking-tight">
         {rows === null ? (
           <span class="inline-block h-8 w-32 animate-pulse rounded bg-muted align-middle" />
         ) : (
           fmtTotal(total)
         )}
       </p>
-      <div class="grid grid-cols-2 gap-1.5">
+      <div class="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
         <Kpi value={`${run} días`} label="Racha actual" />
         <Kpi value={`${best} días`} label="Mejor racha" />
         <Kpi value={`${daysActive} / ${elapsed}`} label="Días activos" />

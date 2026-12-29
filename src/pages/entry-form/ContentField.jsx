@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { Link2 } from "lucide-preact";
 import { field } from "./presets.js";
 
@@ -6,6 +6,7 @@ import { field } from "./presets.js";
    Los valores viven separados; el toggle solo cambia cuál se edita. */
 export function ContentField({ value, onChange, url, onUrlChange }) {
   const [mode, setMode] = useState("content");
+  const inputRef = useRef(null);
   const isUrl = mode === "url";
   const other = isUrl ? value : url;
   const labelText = isUrl ? "Url" : "Contenido";
@@ -14,6 +15,7 @@ export function ContentField({ value, onChange, url, onUrlChange }) {
     <div class="mb-4">
       <div class="relative">
         <input
+          ref={inputRef}
           id="f-cont"
           type="text"
           value={isUrl ? url : value}
@@ -25,7 +27,11 @@ export function ContentField({ value, onChange, url, onUrlChange }) {
         />
         <button
           type="button"
-          onClick={() => setMode(isUrl ? "content" : "url")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setMode(isUrl ? "content" : "url");
+            inputRef.current?.focus();
+          }}
           aria-pressed={isUrl}
           aria-label={isUrl ? "Editar contenido" : "Editar URL"}
           title={isUrl ? "Editar contenido" : "Editar URL"}

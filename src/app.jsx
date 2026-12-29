@@ -11,6 +11,8 @@ import { EntryForm } from "./pages/EntryForm";
 import { DesktopLayoutWrapper } from "./components/DesktopLayoutWrapper";
 import { Modal } from "./components/ui/modal";
 import { DropdownMenu, DropdownMenuItem } from "./components/ui/menu";
+import { SendingIndicator } from "./components/SendingIndicator.jsx";
+import { useSending } from "./hooks/useSending.js";
 
 const VISTAS = [
   { value: "grilla", label: "Grilla" },
@@ -26,6 +28,7 @@ export function App() {
   const [regDay, setRegDay] = useState(null);
   const [editing, setEditing] = useState(null);
   const [vista, setVista] = useState("grilla");
+  const sending = useSending();
   const vistaActual = VISTAS.find((v) => v.value === vista);
   // Auth: checking → setup (sin cuenta) / login (sin sesión) / app.
   const [auth, setAuth] = useState({ state: USE_MOCK ? "app" : "checking" });
@@ -113,6 +116,7 @@ export function App() {
               mock
             </span>
           )}
+          <SendingIndicator sending={sending} />
           {!USE_MOCK && (
             <button
               type="button"

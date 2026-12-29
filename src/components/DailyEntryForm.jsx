@@ -1,4 +1,5 @@
 import { useState, useEffect } from "preact/hooks";
+import { emitSending } from "../hooks/useSending.js";
 import { DatePicker } from "../components/ui/date-picker.jsx";
 import { AreaIcon } from "./AreaIcon.jsx";
 import { COLS, AREAS, AREA_LABEL, postEntry, updateCells } from "../api.js";
@@ -12,6 +13,7 @@ import { MathForm } from "../pages/entry-form/MathForm.jsx";
 import { WorkoutForm } from "../pages/entry-form/WorkoutForm.jsx";
 import { ContentField } from "../pages/entry-form/ContentField.jsx";
 import { DurationField } from "../pages/entry-form/DurationField.jsx";
+import knightBench from "../assets/hollow-knight-bench.webp";
 
 const AREA_FORMS = {
   ingles: EnglishForm,
@@ -42,6 +44,10 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
   const [submitError, setSubmitError] = useState("");
   const [queuedMsg, setQueuedMsg] = useState("");
   const [sending, setSending] = useState(false);
+  useEffect(() => {
+    emitSending(sending);
+  }, [sending]);
+  useEffect(() => () => emitSending(false), []);
 
   /* Sincroniza los campos del formulario cuando cambia el registro a editar. */
   useEffect(() => {
@@ -232,6 +238,12 @@ export function DailyEntryForm({ month, onAdd, onEdit, editing, defaultDay }) {
           {sending ? "Guardando…" : editing ? "Guardar cambios" : "Guardar"}
         </button>
       </form>
+      <img
+        src={knightBench}
+        alt="El Caballero de Hollow Knight descansando en una banca"
+        class="mx-auto mt-2 h-auto w-full max-w-[260px] select-none"
+        decoding="async"
+      />
     </div>
   );
 }

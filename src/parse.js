@@ -63,20 +63,24 @@ export function parseDuration(s) {
   let t = String(s).trim();
   if (t === "") return { secs: 0, error: "Ingresá una duración." };
 
-  // Fórmula = fracción de día (solo números y +-*/()).
-  if (t.startsWith("=")) {
-    const body = t.slice(1).trim();
+  // Fórmula = minutos. Se detecta automáticamente si hay operadores
+  // (24x5, 10+5, 2*(3+4)…) o si empieza con "=" por compatibilidad.
+  const formulaLike =
+    t.startsWith("=") ||
+    (/^[0-9+\-*/().\s xX]+$/.test(t) && /[+\-*/xX()]/.test(t));
+  if (formulaLike) {
+    const body = t.replace(/^=/, "").trim().replace(/[xX]/g, "*");
     if (body === "" || !/^[0-9+\-*/().\s]+$/.test(body)) {
       return { secs: 0, error: "Fórmula inválida." };
     }
-    let days;
+    let mins;
     try {
-      days = Function('"use strict";return(' + body + ")")();
+      mins = Function('"use strict";return(' + body + ")")();
     } catch {
       return { secs: 0, error: "Fórmula inválida." };
     }
-    if (!Number.isFinite(days)) return { secs: 0, error: "Fórmula inválida." };
-    return checkRange(Math.round(days * 86400));
+    if (!Number.isFinite(mins)) return { secs: 0, error: "Fórmula inválida." };
+    return checkRange(Math.round(mins * 60));
   }
 
   // "H:MM:SS" | "MM:SS".

@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "preact/hooks";
 import { useLocation } from "wouter";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-preact";
+import { Calendar, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-preact";
 import { useRows, cachedRows, prefetchRows } from "../hooks/useRows.js";
 import { AREAS, AREA_LABEL, deleteRowApi, getMonthlyTotals } from "../api.js";
 import { dayKey, monthFromKey, monthKey, MONTH_LABEL } from "../dates.js";
 import { DailyRecord } from "./DailyRecord.jsx";
+import { SendingIndicator } from "./SendingIndicator.jsx";
+import { useSending } from "../hooks/useSending.js";
 import { MonthlyCalendar } from "./MonthlyCalendar.jsx";
-import { MonthlySummary } from "./MonthlySummary.jsx";
 import { DailyEntryForm } from "./DailyEntryForm.jsx";
 import { Pie } from "../components/Pie.jsx";
 import { DropdownMenu, DropdownMenuItem } from "./ui/menu.jsx";
@@ -18,12 +19,6 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "./ui/alert-dialog.jsx";
-
-const AREA_FILTER_CLASS = Object.freeze({
-  ingles: { selected: "bg-green-900", hover: "hover:bg-green-900" },
-  ejercicio: { selected: "bg-amber-900", hover: "hover:bg-amber-900" },
-  matematica: { selected: "bg-blue-900", hover: "hover:bg-blue-900" },
-});
 
 const MESES_CORTO = [
   "Ene",
@@ -40,10 +35,16 @@ const MESES_CORTO = [
   "Dic",
 ];
 
-/** Layout de escritorio: 3 columnas uniformes (historial | centro | formulario). */
+const AREA_FILTER_CLASS = Object.freeze({
+  ingles: { selected: "bg-green-900", hover: "hover:bg-green-900" },
+  ejercicio: { selected: "bg-amber-900", hover: "hover:bg-amber-900" },
+  matematica: { selected: "bg-blue-900", hover: "hover:bg-blue-900" },
+});
+
+/** Layout de escritorio: calendario + formulario, con sidebar desplegable. */
 export function DesktopLayout({ month }) {
   const [displayMonth, setDisplayMonth] = useState(month);
-  const { rows: apiRows, error } = useRows(displayMonth);
+  const { rows: apiRows } = useRows(displayMonth);
   const { y, m } = monthFromKey(displayMonth);
   const [, navigate] = useLocation();
   const today = dayKey(new Date());
@@ -56,6 +57,8 @@ export function DesktopLayout({ month }) {
   const [deleting, setDeleting] = useState(false);
   const [rowError, setRowError] = useState("");
   const [animating, setAnimating] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sending = useSending();
 
   /* Sincroniza el mes visible con la URL (?month=). */
   useEffect(() => {
@@ -219,86 +222,110 @@ export function DesktopLayout({ month }) {
   }
 
   return (
-    <div class="flex w-full h-[calc(100vh-2rem)] min-h-0 overflow-hidden bg-background text-foreground gap-4">
-      {/* ===== IZQUIERDA: HISTORIAL ===== */}
-      <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
-        <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
-          {/* Filtro por área (ancho uniforme, sin tiempo). */}
-          <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
-            {AREAS.map((a) => {
-              const isSel = areaSel === a;
-              const palette = AREA_FILTER_CLASS[a] || AREA_FILTER_CLASS.ingles;
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  aria-pressed={isSel}
-                  onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
-                  class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? `${palette.selected} text-white` : `bg-muted text-foreground ${palette.hover} hover:text-white`}`}
-                >
-                  <i
-                    class="size-2.5 shrink-0 rounded-sm"
-                    style={{ background: `var(--area-${a})` }}
+    <div class="flex w-full h-[calc(100vh-2rem)] min-h-0 overflow-hidden bg-background text-foreground">
+      {/* ===== SIDEBAR: HISTORIAL ===== */}
+      <div
+        class={`shrink-0 overflow-hidden transition-[width,margin-right] duration-200 ease-out ${
+          sidebarOpen ? "w-80 mr-4" : "w-0 mr-0"
+        }`}
+      >
+        <aside class="flex h-full w-80 min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-background">
+          <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col space-y-2">
+            <div class="grid grid-cols-3 gap-1 mb-3 border-b border-border pb-2">
+              {AREAS.map((a) => {
+                const isSel = areaSel === a;
+                const palette = AREA_FILTER_CLASS[a] || AREA_FILTER_CLASS.ingles;
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={isSel}
+                    onClick={() => setAreaSel((cur) => (cur === a ? null : a))}
+                    class={`flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium transition-colors duration-200 ${isSel ? `${palette.selected} text-white` : `bg-muted text-foreground ${palette.hover} hover:text-white`}`}
+                  >
+                    <i
+                      class="size-2.5 shrink-0 rounded-sm"
+                      style={{ background: `var(--area-${a})` }}
+                    />
+                    <span class="min-w-0 truncate text-center">
+                      {AREA_LABEL[a]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {rowError && (
+              <p class="text-[11px] text-destructive" role="alert">
+                {rowError}
+              </p>
+            )}
+            {apiRows === null ? (
+              <div class="space-y-2" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={"h" + i}
+                    class="h-24 animate-pulse rounded-xl bg-muted"
                   />
-                  <span class="min-w-0 truncate text-center">
-                    {AREA_LABEL[a]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {rowError && (
-            <p class="text-[11px] text-destructive" role="alert">
-              {rowError}
-            </p>
-          )}
-          {apiRows === null ? (
-            <div class="space-y-2" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={"h" + i}
-                  class="h-24 animate-pulse rounded-xl bg-muted"
-                />
-              ))}
-            </div>
-          ) : sortedDays.length === 0 ? (
-            <div class="flex h-full flex-col items-center justify-center text-[12px] text-muted-foreground gap-2">
-              <div class="flex size-14 items-center justify-center rounded-full bg-chart-2">
-                <Calendar class="size-7 text-background" />
+                ))}
               </div>
-              <p>Sin registros en este mes</p>
-            </div>
-          ) : (
-            sortedDays.map((key) => (
-              <DailyRecord
-                key={key}
-                day={formatDay(key)}
-                items={rowsByDay[key]}
-                onEdit={(e) => {
-                  setRowError("");
-                  setEditing(e);
-                }}
-                onDelete={askDelete}
-              />
-            ))
-          )}
-        </div>
-        {error && (
-          <div class="p-4 flex-shrink-0 text-[11px] text-destructive bg-destructive/10 rounded-b-md border-b border-border">
-            {error}
+            ) : sortedDays.length === 0 ? (
+              <div class="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-[12px] text-muted-foreground">
+                <div class="flex size-14 items-center justify-center rounded-full bg-chart-2">
+                  <Calendar class="size-7 text-background" />
+                </div>
+                <p>Sin registros en este mes</p>
+              </div>
+            ) : (
+              sortedDays.map((key) => (
+                <DailyRecord
+                  key={key}
+                  day={formatDay(key)}
+                  items={rowsByDay[key]}
+                  onEdit={(e) => {
+                    setRowError("");
+                    setEditing(e);
+                  }}
+                  onDelete={askDelete}
+                />
+              ))
+            )}
           </div>
-        )}
-      </aside>
+        </aside>
+      </div>
 
-      {/* ===== CENTRO: CALENDARIO + RESUMEN ===== */}
-      <section class="flex-1 flex flex-col min-h-0 bg-background">
+      <div class="grid flex-1 w-full min-w-0 min-h-0 gap-4 grid-cols-3">
+      {/* ===== A: CALENDARIO ===== */}
+      <section class="col-span-2 min-w-0 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-border bg-background">
         <header class="shrink-0 p-4 border-b border-border bg-background/50 flex items-center justify-between">
           <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-expanded={sidebarOpen}
+              aria-label={
+                sidebarOpen
+                  ? "Ocultar historial"
+                  : "Mostrar historial"
+              }
+              title={
+                sidebarOpen
+                  ? "Ocultar historial"
+                  : "Mostrar historial"
+              }
+              class="flex size-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose class="size-4" />
+              ) : (
+                <PanelLeftOpen class="size-4" />
+              )}
+            </button>
             <h1 class="font-display text-xl font-semibold tracking-tight capitalize">
               {MONTH_LABEL(displayMonth)}
             </h1>
           </div>
           <div class="flex items-center gap-2">
+            <SendingIndicator sending={sending} />
             <button
               type="button"
               onClick={mesAnterior}
@@ -333,24 +360,9 @@ export function DesktopLayout({ month }) {
 
         <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
           {view === "grilla" && (
-            <>
-              {/* Cabecera de días de la semana (fija, no se desliza). */}
-              <div class="grid grid-cols-[repeat(7,minmax(0,1fr))_76px] gap-0 mb-2">
-                {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((w) => (
-                  <div
-                    key={w}
-                    class="font-data pb-1.5 text-center text-[12px] text-muted-foreground"
-                  >
-                    {w}
-                  </div>
-                ))}
-                <div class="font-data pb-1.5 pr-2 text-right text-xs text-muted-foreground">
-                  Sem
-                </div>
-              </div>
-
+            <div class="flex h-full min-h-0 flex-col">
               {/* Carrusel: solo el MonthlyCalendar se desliza. */}
-              <div ref={clipRef} class="overflow-hidden">
+              <div ref={clipRef} class="min-h-0 flex-1 overflow-hidden">
                 <div
                   ref={trackRef}
                   class="flex gap-6 will-change-transform h-full"
@@ -389,14 +401,7 @@ export function DesktopLayout({ month }) {
                   })}
                 </div>
               </div>
-
-              {/* Resumen: siempre visible debajo del calendario, NO se desliza. */}
-              <MonthlySummary
-                month={displayMonth}
-                rows={apiRows}
-                areaSel={areaSel}
-              />
-            </>
+            </div>
           )}
 
           {view === "pastel" && (
@@ -525,8 +530,8 @@ export function DesktopLayout({ month }) {
         </div>
       </section>
 
-      {/* ===== DERECHA: FORMULARIO ===== */}
-      <aside class="flex-1 bg-background flex flex-col min-w-0 min-h-0">
+      {/* ===== C: FORMULARIO ===== */}
+      <aside class="col-start-3 min-w-0 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-border bg-background">
         <div class="flex-1 min-h-0 overflow-y-auto p-4">
           <DailyEntryForm
             month={displayMonth}
@@ -575,6 +580,7 @@ export function DesktopLayout({ month }) {
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialog>
+      </div>
     </div>
   );
 }

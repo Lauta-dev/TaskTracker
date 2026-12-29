@@ -3,6 +3,7 @@ import { AREAS } from "../api.js";
 import { monthCells, monthFromKey, monthKey } from "../dates.js";
 import { fmtTotal } from "../format.js";
 import { TooltipBubble, TooltipRow, useTooltip } from "./ui/tooltip.jsx";
+import { MonthlySummary } from "./MonthlySummary.jsx";
 
 /* Rampas por área (mismo lenguaje que Graph.jsx). */
 const RAMP_DEFECTO = ["#151515", "#241c4f", "#3d2f8f", "#7052d6", "#a78bfa"];
@@ -100,10 +101,36 @@ export function MonthGrid({
   const isCurrent = prefix === today.slice(0, 7);
   const ramp = RAMPS[areaSel] || RAMP_DEFECTO;
 
+  const cols = "repeat(7, var(--cell)) 76px";
+
   return (
-    <div class="flex flex-col gap-0">
-      {weeks.map((row, wi) => (
-        <div key={"w" + wi} class="grid grid-cols-[repeat(7,minmax(0,1fr))_76px] gap-0">
+    <div class="flex h-full w-full items-center justify-center overflow-hidden">
+      <div
+        class="flex flex-col"
+        style={`--cell: min(calc((100cqw - 76px) / 7), calc((100cqh - 32px) / ${weeks.length}));`}
+      >
+        <div
+          class="grid shrink-0 mb-2"
+          style={`grid-template-columns: ${cols};`}
+        >
+          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((w) => (
+            <div
+              key={w}
+              class="font-data pb-1.5 text-center text-[12px] text-muted-foreground"
+            >
+              {w}
+            </div>
+          ))}
+          <div class="font-data pb-1.5 pr-2 text-right text-xs text-muted-foreground">
+            Sem
+          </div>
+        </div>
+        {weeks.map((row, wi) => (
+          <div
+            key={"w" + wi}
+            class="grid"
+            style={`grid-template-columns: ${cols}; grid-auto-rows: var(--cell);`}
+          >
           {row.map((c, ci) => {
             const radius = radiusOf(wi, ci);
             const borders = [
@@ -117,7 +144,7 @@ export function MonthGrid({
                 <div
                   key={c.key}
                   aria-hidden="true"
-                  class={`font-data relative flex aspect-square flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none text-muted-foreground ${radius}`}
+                  class={`font-data relative flex flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none text-muted-foreground ${radius}`}
                 >
                   <span class="opacity-[.45]">{c.day}</span>
                 </div>
@@ -128,7 +155,7 @@ export function MonthGrid({
                 <div
                   key={"s" + c.key}
                   aria-hidden="true"
-                  class={`font-data aspect-square animate-pulse bg-muted ${borders} ${radius}`}
+                  class={`font-data animate-pulse bg-muted ${borders} ${radius}`}
                 />
               );
             }
@@ -151,13 +178,13 @@ export function MonthGrid({
                 onFocus={hasData ? (e) => showDayTip(e, info) : undefined}
                 onBlur={hasData ? hideTip : undefined}
                 style={{ background: ramp[lv], color: LEVEL_FG[lv] }}
-                class={`font-data relative flex aspect-square flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none ${borders} ${radius} ${
+                class={`font-data relative flex flex-col items-center justify-center p-[5px] text-center text-[13px] leading-none ${borders} ${radius} ${
                   isCurrentDay ? "pointer-events-none" : ""
                 } ${hasData ? "cursor-pointer" : "pointer-events-none cursor-default"} ${
                   isSel ? "shadow-[inset_0_0_0_3px_var(--color-chart-2)]" : ""
                 }`}
               >
-                <span class={isToday ? "rounded-md bg-chart-2 px-1.5 py-0.5 font-semibold leading-none text-[#04140b]" : ""}>
+                <span class={`text-[17px] ${isToday ? "rounded-md bg-chart-2 px-1.5 py-0.5 font-semibold leading-none text-[#04140b]" : ""}`}>
                   {c.day}
                 </span>
                 <small class="hidden text-[13px] font-medium opacity-85">{hasData ? fmtTotal(secs) : ""}</small>
@@ -168,7 +195,8 @@ export function MonthGrid({
             {rows !== null && weekTotal(row) > 0 ? fmtTotal(weekTotal(row)) : ""}
           </div>
         </div>
-      ))}
+        ))}
+      </div>
       <TooltipBubble tip={tip} />
     </div>
   );
@@ -184,16 +212,24 @@ export function MonthlyCalendar({
   active = true,
 }) {
   return (
-    <div class="space-y-4">
-      <MonthGrid
-        month={month}
-        rows={rows}
-        areaSel={areaSel}
-        today={today}
-        selectedKey={selectedKey}
-        onDayClick={onDayClick}
-        active={active}
-      />
+    <div class="flex h-full min-h-0 flex-col gap-4">
+      <div
+        class="min-h-0 flex-1 overflow-hidden"
+        style="container-type: size;"
+      >
+        <MonthGrid
+          month={month}
+          rows={rows}
+          areaSel={areaSel}
+          today={today}
+          selectedKey={selectedKey}
+          onDayClick={onDayClick}
+          active={active}
+        />
+      </div>
+      <div class="shrink-0">
+        <MonthlySummary month={month} rows={rows} areaSel={areaSel} />
+      </div>
     </div>
   );
 }

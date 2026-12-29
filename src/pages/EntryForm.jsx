@@ -1,4 +1,5 @@
-import { useState } from "preact/hooks";
+import { useState, useEffect } from "preact/hooks";
+import { emitSending } from "../hooks/useSending.js";
 import { useLocation } from "wouter";
 import { DatePicker } from "../components/ui/date-picker";
 import { AreaIcon } from "../components/AreaIcon";
@@ -43,6 +44,10 @@ export function EntryForm({ onSaved, month, editing, defaultDay }) {
   const [submitError, setSubmitError] = useState("");
   const [queuedMsg, setQueuedMsg] = useState("");
   const [sending, setSending] = useState(false);
+  useEffect(() => {
+    emitSending(sending);
+  }, [sending]);
+  useEffect(() => () => emitSending(false), []);
 
   const parsed = parseDuration(duracion);
   const durOk = preset.durRequired

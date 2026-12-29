@@ -6,13 +6,27 @@ import { field } from "./presets.js";
    required: true la exige; false la deja opcional (ejercicio). */
 export function DurationField({ value, onChange, required, chips = [] }) {
   const parsed = parseDuration(value);
-  const labelText = required ? "Duración" : "Duración (opcional)";
+  const labelText = required
+    ? "Duración · 2m, 1h 30m, 24x5"
+    : "Duración (opcional) · 2m, 1h 30m, 24x5";
+  const showFormatted = value.trim() !== "" && !parsed.error;
   return (
     <div class="mb-4">
-      <input
-        id="f-dur" type="text" value={value} onInput={(e) => onChange(e.target.value)}
-        placeholder={labelText} aria-label={labelText} class={`${field} font-data`}
-      />
+      <div class="relative">
+        <input
+          id="f-dur" type="text" value={value} onInput={(e) => onChange(e.target.value)}
+          placeholder={labelText} aria-label={labelText}
+          class={`${field} font-data ${showFormatted ? "pr-20" : ""}`}
+        />
+        {showFormatted && (
+          <span
+            class="pointer-events-none absolute inset-y-0 right-3 flex items-center font-data text-[13px] font-semibold text-chart-2"
+            aria-live="polite"
+          >
+            {fmtTotal(parsed.secs)}
+          </span>
+        )}
+      </div>
       {chips.length > 0 && (
         <div class="mt-2 flex flex-wrap gap-1.5">
           {chips.map((c) => (
@@ -28,15 +42,11 @@ export function DurationField({ value, onChange, required, chips = [] }) {
           ))}
         </div>
       )}
-      <p class="font-data mt-1.5 text-[12px]" aria-live="polite">
-        {value.trim() === "" ? (
-          <span class="text-muted-foreground">Acepta fórmulas (=24*2/1440) o 2m, 1h 30m…</span>
-        ) : parsed.error ? (
-          <span class="text-destructive">{parsed.error}</span>
-        ) : (
-          <span class="text-chart-2">→ {fmtTotal(parsed.secs)}</span>
-        )}
-      </p>
+      {value.trim() === "" ? null : parsed.error ? (
+        <p class="font-data mt-1.5 text-[12px] text-destructive" aria-live="polite">
+          {parsed.error}
+        </p>
+      ) : null}
     </div>
   );
 }
